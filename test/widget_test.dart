@@ -47,7 +47,7 @@ void main() {
 
     await tester.tap(find.text('Peringkat').last);
     await tester.pumpAndSettle();
-    expect(find.text('Leaderboard, badges, dan streak mingguan.'), findsOneWidget);
+    expect(find.text('Bulan ini'), findsOneWidget);
   });
 
   testWidgets('login lalu logout dari tab Profil', (tester) async {
