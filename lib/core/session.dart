@@ -20,18 +20,19 @@ class CurrentUser {
   final bool isAdmin;
 
   factory CurrentUser.fromJson(Map<String, dynamic> json) => CurrentUser(
-        id: json['id'] as int,
-        username: json['username'] as String,
-        displayName: (json['display_name'] as String?) ?? json['username'] as String,
-        isAdmin: (json['is_admin'] as bool?) ?? false,
-      );
+    id: json['id'] as int,
+    username: json['username'] as String,
+    displayName:
+        (json['display_name'] as String?) ?? json['username'] as String,
+    isAdmin: (json['is_admin'] as bool?) ?? false,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'username': username,
-        'display_name': displayName,
-        'is_admin': isAdmin,
-      };
+    'id': id,
+    'username': username,
+    'display_name': displayName,
+    'is_admin': isAdmin,
+  };
 }
 
 /// Status login aplikasi. Ambil dari mana saja dengan:
@@ -41,8 +42,8 @@ class CurrentUser {
 /// ```
 class Session extends ChangeNotifier {
   Session({ApiClient? api}) {
-    this.api = api ??
-        ApiClient(tokenProvider: () => _token, onUnauthorized: _clear);
+    this.api =
+        api ?? ApiClient(tokenProvider: () => _token, onUnauthorized: _clear);
   }
 
   static const _tokenKey = 'auth_token';
@@ -62,7 +63,9 @@ class Session extends ChangeNotifier {
     _token = prefs.getString(_tokenKey);
     final userJson = prefs.getString(_userKey);
     if (_token != null && userJson != null) {
-      _user = CurrentUser.fromJson(jsonDecode(userJson) as Map<String, dynamic>);
+      _user = CurrentUser.fromJson(
+        jsonDecode(userJson) as Map<String, dynamic>,
+      );
     }
     notifyListeners();
     if (_token != null) refreshUser();
@@ -83,14 +86,44 @@ class Session extends ChangeNotifier {
 
   /// Melempar [ApiException] kalau username/password salah.
   Future<void> login(String username, String password) async {
-    final data = await api.post('/api/auth/token/', body: {
-      'username': username,
-      'password': password,
-    }) as Map<String, dynamic>;
+    final data = await api.post(
+      '/api/auth/token/',
+      body: {'username': username, 'password': password},
+    ) as Map<String, dynamic>;
     _token = data['token'] as String;
     _user = CurrentUser.fromJson(data['user'] as Map<String, dynamic>);
     await _save();
     notifyListeners();
+  }
+
+  /// Membuat akun baru, lalu langsung masuk ke aplikasi.
+  Future<void> register({
+    required String username,
+    required String password,
+    required String passwordConfirmation,
+    String? displayName,
+  }) async {
+    final data = await api.post(
+      '/api/auth/register/',
+      body: {
+        'username': username,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+        if (displayName != null && displayName.isNotEmpty)
+          'display_name': displayName,
+      },
+    ) as Map<String, dynamic>;
+
+    if (data['token'] is String && data['user'] is Map) {
+      _token = data['token'] as String;
+      _user = CurrentUser.fromJson(
+        Map<String, dynamic>.from(data['user'] as Map),
+      );
+      await _save();
+      notifyListeners();
+    } else {
+      await login(username, password);
+    }
   }
 
   Future<void> logout() async {
