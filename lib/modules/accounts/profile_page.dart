@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import 'login_page.dart';
+import 'register_page.dart';
 
 /// Modul 1 - Authentication & User Profile (PIC: Faaiz Abdallah Dhewanto).
 /// API: /api/accounts/ (login/logout bersama ada di /api/auth/)
@@ -23,7 +24,11 @@ class ProfilePage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.person_outline, size: 64, color: PungutColors.muted),
+              const Icon(
+                Icons.person_outline,
+                size: 64,
+                color: PungutColors.muted,
+              ),
               const SizedBox(height: 12),
               Text('Kamu belum masuk', style: text.headlineSmall),
               const SizedBox(height: 8),
@@ -36,6 +41,13 @@ class ProfilePage extends StatelessWidget {
                 onPressed: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const LoginPage())),
                 child: const Text('Masuk'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const RegisterPage())),
+                child: const Text('Daftar'),
               ),
             ],
           ),
@@ -62,11 +74,17 @@ class ProfilePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(user.displayName, style: text.titleLarge),
-                  Text('@${user.username}', style: const TextStyle(color: PungutColors.muted)),
+                  Text(
+                    '@${user.username}',
+                    style: const TextStyle(color: PungutColors.muted),
+                  ),
                   if (user.isAdmin)
                     const Padding(
                       padding: EdgeInsets.only(top: 4),
-                      child: Chip(label: Text('Admin'), visualDensity: VisualDensity.compact),
+                      child: Chip(
+                        label: Text('Admin'),
+                        visualDensity: VisualDensity.compact,
+                      ),
                     ),
                 ],
               ),

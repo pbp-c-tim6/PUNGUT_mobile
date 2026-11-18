@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session.dart';
+import 'register_page.dart';
 
 /// Modul 1 - Login (PIC: Faaiz Abdallah Dhewanto).
 /// Memakai POST /api/auth/token/ lewat [Session.login].
@@ -35,7 +36,10 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
     });
     try {
-      await context.read<Session>().login(_username.text.trim(), _password.text);
+      await context.read<Session>().login(
+        _username.text.trim(),
+        _password.text,
+      );
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       setState(() => _error = e.message);
@@ -55,7 +59,9 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             Text('Selamat datang kembali', style: text.headlineSmall),
             const SizedBox(height: 4),
-            const Text('Masuk untuk ikut event, mencatat aktivitas, dan mengumpulkan poin.'),
+            const Text(
+              'Masuk untuk ikut event, mencatat aktivitas, dan mengumpulkan poin.',
+            ),
             const SizedBox(height: 24),
             Form(
               key: _formKey,
@@ -66,8 +72,9 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: const InputDecoration(labelText: 'Username'),
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.username],
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Username wajib diisi' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Username wajib diisi'
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -76,20 +83,30 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: InputDecoration(
                       labelText: 'Password',
                       suffixIcon: IconButton(
-                        icon: Icon(_hidePassword ? Icons.visibility : Icons.visibility_off),
-                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                        icon: Icon(
+                          _hidePassword
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                        ),
+                        onPressed: () =>
+                            setState(() => _hidePassword = !_hidePassword),
                       ),
                     ),
                     autofillHints: const [AutofillHints.password],
                     onFieldSubmitted: (_) => _submit(),
-                    validator: (v) => (v == null || v.isEmpty) ? 'Password wajib diisi' : null,
+                    validator: (v) => (v == null || v.isEmpty)
+                        ? 'Password wajib diisi'
+                        : null,
                   ),
                 ],
               ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ],
             const SizedBox(height: 24),
             FilledButton(
@@ -101,6 +118,13 @@ class _LoginPageState extends State<LoginPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Text('Masuk'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const RegisterPage())),
+              child: const Text('Belum punya akun? Daftar'),
             ),
           ],
         ),
