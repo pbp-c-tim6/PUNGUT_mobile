@@ -175,7 +175,138 @@ PUNGUT memiliki dua jenis pengguna utama, yaitu **User/Volunteer** dan **Admin**
 ## 9. Tautan Desain Figma
 * **URL Design Figma:** [[Desain Wireframe / Low-Fi PUNGUT](https://www.figma.com/design/MJkJPD0q6hAz7bFhjU76Eb/Untitled?node-id=0-1&t=fIYTlm8FN3yXY4Z5-1)
 ](https://www.figma.com/design/3KRhqR1P4zh8yblqcFtfuv/Pungut?node-id=0-1&t=OXg5jleUHtNtvnci-1)
-## 10. Penggunaan AI
+
+## 10. Rencana Integrasi Flutter ↔ Django
+
+> Dokumen perencanaan untuk repo Flutter. Menjelaskan **bagaimana** aplikasi mobile akan dibuat kompatibel dengan backend Django.
+>
+> ⚠️ **Status:** DRF belum diterapkan dan kontrak API belum final. Rencana ini bertahap.
+
+---
+
+### 1. Kondisi Saat Ini
+
+| Aspek | Status |
+|-------|--------|
+| Backend | Django (web app), belum pakai DRF |
+| Autentikasi | Django default (session-based) |
+| Database | Supabase (Postgres) |
+| Kontrak API | Belum ditetapkan |
+| Aplikasi Flutter | Flutter 3.47.9, klien `http` |
+
+**Implikasi:** belum ada API JSON resmi, jadi aplikasi Flutter belum bisa terhubung ke backend nyata sampai DRF dan kontrak API tersedia.
+
+---
+
+### 2. Prinsip
+
+1. **API-first** — semua data untuk Flutter lewat endpoint JSON, bukan scraping HTML.
+2. **Kontrak dulu** — format request/response disepakati sebelum kode ditulis.
+3. **Versioning sejak awal** — base path `/api/v1/`.
+4. **Paralel** — Flutter dikembangkan dengan mock sambil menunggu backend.
+
+---
+
+### 3. Kebutuhan Klien per Modul
+
+Dipakai agar tidak ada kebutuhan mobile yang terlewat saat DRF dirancang.
+
+| Modul | Kebutuhan Flutter |
+|---|---|
+| Auth & Profile | Register, login, logout, refresh, CRUD profil, upload foto |
+| Event & Location Report | CRUD event, join/leave, CRUD laporan, upload foto, koordinat |
+| Maps | Daftar titik + filter status/kategori |
+| Activity & Feed | CRUD aktivitas, feed, follow, like, komentar |
+| Gamifikasi & Notif | Poin, badge, leaderboard, streak, notifikasi |
+
+---
+
+### 4. Tahapan
+
+#### Fase 0 — Kesepakatan Bersama *(sebelum DRF ditulis)*
+- [ ] Base path `/api/v1/`
+- [ ] Format error standar
+- [ ] Format tanggal (ISO 8601, UTC)
+- [ ] Format pagination
+- [ ] Strategi autentikasi mobile
+- [ ] Kepemilikan panggilan Overpass API
+
+#### Fase 1 — Fondasi API 
+- [ ] Pasang DRF + versioning
+- [ ] Format error seragam
+- [ ] CORS
+- [ ] Autentikasi sesuai Fase 0
+- [ ] Pagination & filtering global
+
+#### Fase 2 — Fondasi Klien Flutter *(paralel, pakai mock)*
+- [ ] Injeksi `API_BASE_URL` via `--dart-define`
+- [ ] HTTP client wrapper (header, timeout, retry)
+- [ ] Pemetaan error backend → error Flutter
+- [ ] Model + `fromJson`/`toJson`
+- [ ] Repository layer per modul
+- [ ] Mock repository untuk pengembangan UI
+- [ ] Secure storage untuk kredensial
+
+#### Fase 3 — Autentikasi End-to-End
+- [ ] Endpoint login/logout/refresh siap
+- [ ] Simpan kredensial aman
+- [ ] Refresh otomatis + penanganan 401 global
+
+#### Fase 4 — Implementasi Modul
+Per modul selesai jika: terhubung API nyata, menangani loading/empty/error, menangani 401/403/404/500.
+
+#### Fase 5 — QA
+- [ ] Uji ke deployment PWS
+- [ ] Upload file
+- [ ] Peta & filter
+- [ ] Notifikasi
+- [ ] Kondisi jaringan buruk
+
+#### Fase 6 — Rilis
+- [ ] Kebijakan versi API minimum
+- [ ] Prosedur penanganan perubahan breaking
+
+---
+
+### 5. Keputusan Terbuka
+
+| # | Pertanyaan | Dampak ke Flutter |
+|---|---|---|
+| 1 | Autentikasi mobile: DRF Token / JWT / Session? | Menentukan alur refresh & penyimpanan kredensial |
+| 2 | Overpass dipanggil dari Flutter atau lewat Django? | Menentukan cache & rate limit |
+| 3 | Notifikasi: push (FCM) atau polling? | Menentukan dependensi platform |
+| 4 | Upload foto: multipart atau presigned URL? | Menentukan alur upload |
+| 5 | Flutter juga target web? | Menentukan CORS & penyimpanan kredensial |
+| 6 | Modul Admin masuk mobile? | Menentukan jumlah layar |
+| 7 | Pagination: page atau cursor? | Mempengaruhi state feed/leaderboard |
+
+---
+
+### 6. Risiko
+
+| Risiko | Mitigasi |
+|---|---|
+| Flutter terblokir backend belum siap | Fase 3 dengan mock |
+| Autentikasi terlambat diputuskan | Prasyarat Fase 1 |
+| Versi lama klien rusak | Perubahan API aditif |
+
+---
+
+### 7. Status
+
+| Fase | Status |
+|---|---|
+| 0 — Kesepakatan | ⬜ |
+| 1 — Fondasi API | ⬜ |
+| 2 — Kontrak per modul | ⬜ |
+| 3 — Fondasi klien | ⬜ |
+| 4 — Autentikasi E2E | ⬜ |
+| 5 — Implementasi modul | ⬜ |
+| 6 — QA | ⬜ |
+| 7 — Rilis | ⬜ |
+
+---
+## 11. Penggunaan AI
 
 Selama proses pengembangan PUNGUT, tim menggunakan alat bantu AI (seperti GitHub Copilot dan ChatGPT) sebagai *coding assistant* untuk mempercepat penulisan kode, membantu analisis kode, dan mengeksplorasi alternatif implementasi. Penggunaan AI bersifat **membantu**, bukan menggantikan keputusan pengembangan. Seluruh keputusan mengenai fitur yang diimplementasikan, standar kualitas, arsitektur, serta detail perubahan pada setiap fitur tetap diambil oleh developer yang bersangkutan.
 
