@@ -35,6 +35,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   int _unread = 0;
   bool _loading = true;
   String? _error;
+  int _latestRequest = 0;
 
   ApiClient get _api => context.read<Session>().api;
 
@@ -45,6 +46,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _load() async {
+    final request = ++_latestRequest;
     setState(() {
       _loading = true;
       _error = null;
@@ -52,7 +54,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     try {
       final json = await _api.get('/api/gamification/notifications/', query: {'filter': _filter})
           as Map<String, dynamic>;
-      if (!mounted) return;
+      if (!mounted || request != _latestRequest) return;
       setState(() {
         _unread = json['unread_count'] as int;
         _items = [
@@ -61,10 +63,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ];
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _latestRequest) return;
       setState(() => _error = e.message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _latestRequest) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -133,7 +137,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       label: Text(e.key == 'unread' && _unread > 0 ? '${e.value} ($_unread)' : e.value),
                       selected: _filter == e.key,
                       onSelected: (_) {
-                        setState(() => _filter = e.key);
+                        setState(() {
+                          _filter = e.key;
+                          _items = [];
+                        });
                         _load();
                       },
                     ),

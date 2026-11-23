@@ -27,8 +27,10 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   String? _error;
   bool _loading = true;
   bool? _wasLoggedIn;
+  int _latestRequest = 0;
 
   Future<void> _load() async {
+    final request = ++_latestRequest;
     setState(() {
       _loading = true;
       _error = null;
@@ -38,13 +40,15 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
           .read<Session>()
           .api
           .get('/api/gamification/leaderboard/', query: {'period': _period});
-      if (!mounted) return;
+      if (!mounted || request != _latestRequest) return;
       setState(() => _data = Leaderboard.fromJson(json as Map<String, dynamic>));
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _latestRequest) return;
       setState(() => _error = e.message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _latestRequest) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -88,7 +92,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   }
 
   List<Widget> _content() {
-    if (_loading && _data == null) {
+    if (_loading && _data?.period != _period) {
       return const [
         Padding(
           padding: EdgeInsets.only(top: 80),
