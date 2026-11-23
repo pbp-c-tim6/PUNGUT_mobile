@@ -1,180 +1,349 @@
-# PUNGUT 
-> **Platform Komunitas untuk Mengorganisir dan Mengikuti Kegiatan Clean-Up Lingkungan**
+# PUNGUT Mobile
+
+> **Aplikasi mobile komunitas untuk menemukan, mengorganisir, dan mencatat kegiatan clean-up lingkungan.**
+> Versi Flutter dari situs web PUNGUT (Proyek Tengah Semester), dibuat untuk Proyek Akhir Semester PBP Gasal 2026/2027.
+
+| | |
+| --- | --- |
+| Situs web (PWS) | https://muhammad-sabri51-pungut.pws.cs.ui.ac.id |
+| Repositori web (Django) | https://github.com/pbp-c-tim6/PUNGUT- |
+| Desain Figma | [Desain PUNGUT di Figma](https://www.figma.com/design/3KRhqR1P4zh8yblqcFtfuv/Pungut?node-id=0-1&t=OXg5jleUHtNtvnci-1) |
+| Tautan APK | _Menyusul (akan diisi setelah APK dirilis di GitHub Releases dan Bitrise)_ |
+| Video promosi (bonus) | _Menyusul_ |
 
 ---
 
-## 1. Nama Aplikasi
-**PUNGUT**
+## 1. Anggota Kelompok
+
+| No | Nama | NPM |
+| --- | --- | --- |
+| 1 | Faaiz Abdallah Dhewanto | 2506610286 |
+| 2 | Michelle Yuyun Margarethy Aritonang | 2506656961 |
+| 3 | Adinda Madya Aliyah | 2506656362 |
+| 4 | Kevin Ryan Ezekiel | 2506621466 |
+| 5 | Muhammad Sabri | 2506623793 |
 
 ---
 
-## 2. Anggota Kelompok
-1. **Faaiz Abdallah Dhewanto** - 2506610286
-2. **Michelle Yuyun Margarethy Aritonang** - 2506656961
-3. **Adinda Madya Aliyah** - 2506656362
-4. **Kevin Ryan Ezekiel** - 2506621466
-5. **Muhammad Sabri** - 2506623793
+## 2. Deskripsi Aplikasi
+
+**PUNGUT** adalah platform komunitas yang membantu pengguna menemukan, melaporkan, dan mengorganisir kegiatan *clean-up* lingkungan. Pengguna dapat membuat *event*, mengajak orang lain bergabung, melaporkan lokasi kotor, mencatat aktivitas dan kontribusi, serta melihat perkembangan lewat poin, *badges*, *leaderboard*, dan *streak*.
+
+**PUNGUT Mobile** membawa fitur tersebut ke perangkat bergerak. Aplikasi ini **tidak menyimpan data sendiri**: semua data tetap berada di situs web Django yang sudah dibuat di Proyek Tengah Semester, lalu diambil dan dikirim lewat *web service* Django REST Framework. Data yang diubah di situs web akan langsung terlihat di aplikasi, dan sebaliknya.
+
+> *"PUNGUT mengubah kegiatan clean-up dari aktivitas sekali-sekali menjadi aktivitas komunitas yang dapat ditemukan, diikuti, dicatat, dan dilakukan secara konsisten."*
+
+Tampilan aplikasi memakai warna dan huruf judul yang sama dengan situs web (hijau tua, latar putih kehijauan, judul serif) supaya identitas visualnya selaras.
 
 ---
 
-## 3. Deskripsi Aplikasi & Value Proposition (VP)
+## 3. Daftar Modul dan Pembagian Kerja
 
-**PUNGUT** adalah platform komunitas yang membantu pengguna menemukan, melaporkan, dan mengorganisir kegiatan *clean-up* lingkungan. Pengguna dapat membuat posting kegiatan, membuat *event cleanup*, mengajak pengguna lain untuk berpartisipasi, serta mencatat aktivitas dan kontribusi mereka.
+Setiap anggota mengerjakan **satu modul**: endpoint DRF di proyek Django, serta halaman Flutter yang terhubung ke endpoint tersebut.
 
-PUNGUT mengadaptasi konsep ***activity tracking* dan *social community*** seperti pada aplikasi olahraga (contoh: Strava), tetapi diterapkan pada aktivitas menjaga kebersihan lingkungan. Dengan demikian, kegiatan *clean-up* tidak hanya menjadi aktivitas sesekali, tetapi dapat menjadi kegiatan yang terdokumentasi dan dilakukan secara konsisten bersama komunitas.
+| No | Modul | PIC | Halaman Flutter | Endpoint Django |
+| --- | --- | --- | --- | --- |
+| 1 | Authentication & User Profile | Faaiz Abdallah Dhewanto | `lib/modules/accounts/` | `/api/auth/`, `/api/accounts/` |
+| 2 | Event Management & Location Report | Michelle Yuyun Margarethy Aritonang | `lib/modules/events/` | `/api/events/` |
+| 3 | Maps & Interactive Location | Adinda Madya Aliyah | `lib/modules/maps/` | `/api/maps/` |
+| 4 | Activity Tracking & Community Feed | Kevin Ryan Ezekiel | `lib/modules/activity/` | `/api/activity/` |
+| 5 | Gamifikasi, Analytics & System Administration | Muhammad Sabri | `lib/modules/gamification/` | `/api/gamification/` |
 
-### A. Masalah yang Ingin Diselesaikan
-Kegiatan *clean-up* lingkungan sering kali dilakukan secara terpisah dan informasi mengenai kegiatan tersebut tersebar di berbagai platform. Selain itu, kontribusi seseorang dalam kegiatan *clean-up* sulit untuk dicatat dan dilihat secara konsisten.
+### Cakupan per modul
 
-### B. Solusi yang Ditawarkan
-PUNGUT hadir untuk menyediakan satu platform terintegrasi yang memungkinkan pengguna untuk:
-* Menemukan kegiatan *clean-up* di sekitar mereka.
-* Membuat dan mengorganisir *event*.
-* Mengajak orang lain untuk ikut.
-* Membagikan aktivitas *clean-up*.
-* Mencatat kontribusi mereka.
-* Melihat perkembangan aktivitas melalui sistem gamifikasi.
+1. **Authentication & User Profile (Faaiz)**: login, registrasi, logout, dan profil pengguna.
+2. **Event Management & Location Report (Michelle)**: daftar dan detail *event* clean-up, serta laporan lokasi kotor.
+3. **Maps & Interactive Location (Adinda)**: titik laporan dan *event* aktif di peta, dengan filter status dan kategori sampah.
+4. **Activity Tracking & Community Feed (Kevin)**: *feed* aktivitas publik, pencatatan aktivitas, *like*, dan komentar.
+5. **Gamifikasi, Analytics & System Administration (Sabri)**: *leaderboard*, *badges*, *streak*, notifikasi, dan dashboard admin.
 
-### C. Value Proposition
-> **"PUNGUT mengubah kegiatan clean-up dari aktivitas sekali-sekali menjadi aktivitas komunitas yang dapat ditemukan, diikuti, dicatat, dan dilakukan secara konsisten."**
+### Status endpoint API
 
----
+Semua endpoint berada di bawah `/api/` pada proyek Django. Pembaruan terakhir: 23 November 2026.
 
-## 4. Perbandingan dengan Aplikasi Lain yang Serupa (Nilai Bonus)
+> ✅ berarti endpoint sudah ada di `main` dan berjalan di server lokal. **Versi PWS masih menunggu deploy.**
 
-**PUNGUT** hadir di persimpangan antara aplikasi pelacakan aktivitas olahraga dan platform pengumpulan data lingkungan. Berikut adalah analisis perbandingan antara **PUNGUT**, **Litterati**, dan **Strava**:
+| Modul | Endpoint | Metode | Akses | Status |
+| --- | --- | --- | --- | --- |
+| Bersama | `/api/` | GET | Publik | ✅ Berjalan |
+| Bersama | `/api/auth/token/` | POST | Publik | ✅ Berjalan (login, balikan token) |
+| Bersama | `/api/auth/logout/` | POST | Login | ✅ Berjalan |
+| Bersama | `/api/auth/me/` | GET | Login | ✅ Berjalan |
+| 1 | `/api/auth/register/` | POST | Publik | 🚧 Dikerjakan |
+| 1 | `/api/accounts/...` (profil) | GET, PATCH | Login | 🚧 Dikerjakan |
+| 2 | `/api/events/...` | GET, POST | Publik / Login | 🚧 Dikerjakan |
+| 3 | `/api/maps/locations/` | GET, POST | Publik | ✅ Berjalan |
+| 4 | `/api/activity/` | GET | Publik | ⚠️ Sedang diperbaiki |
+| 4 | `/api/activity/create/` | POST | Login | ⚠️ Sedang diperbaiki |
+| 4 | `/api/activity/<id>/` | GET | Publik | ⚠️ Sedang diperbaiki |
+| 4 | `/api/activity/<id>/like/` | POST | Login | ⚠️ Sedang diperbaiki |
+| 4 | `/api/activity/<id>/comments/` | GET, POST | Publik / Login | ⚠️ Sedang diperbaiki |
+| 5 | `/api/gamification/leaderboard/?period=month\|all\|neighborhood` | GET | Publik | ✅ Berjalan |
+| 5 | `/api/gamification/notifications/?filter=...` | GET | Login | ✅ Berjalan |
+| 5 | `/api/gamification/notifications/<id>/read/` | POST | Login | ✅ Berjalan |
+| 5 | `/api/gamification/notifications/read-all/` | POST | Login | ✅ Berjalan |
+| 5 | `/api/gamification/badges/`, `/me/` (dashboard saya), `/admin/...` | GET, POST | Login / Admin | 🚧 Dikerjakan |
 
-### A. Tabel Ringkasan Perbandingan
+> Tabel ini diperbarui oleh masing-masing PIC setiap ada endpoint baru yang di-*merge*.
 
-| Dimensi Perbandingan | Strava | Litterati | **PUNGUT (Aplikasi Kami)** |
-| :--- | :--- | :--- | :--- |
-| **Domain & Posisi Produk** | Kebugaran & olahraga | Pengumpulan data sampah (*litter*) | **Aksi lingkungan berbasis komunitas dan *social event*** |
-| **Unit Aktivitas** | Sesi latihan seperti lari atau bersepeda, dengan data aktivitas seperti jarak, waktu, dan rute | Data sampah yang dicatat secara individual | **Level *event* atau sesi *clean-up*** |
-| **Fokus Utama Produk** | Performa individu dengan fitur sosial sebagai pendukung | Pengumpulan dan pemetaan data sampah | **Pengorganisasian dan partisipasi kegiatan *clean-up* bersama komunitas** |
-| **Pengelolaan *Event*** | Tersedia melalui fitur komunitas dan *club events* | Tidak berfokus pada koordinasi kegiatan bersama | **Pembuatan dan pengelolaan *event*, ajakan partisipasi, pencatatan peserta, dan rekap** |
-| **Pencatatan Aktivitas** | Data aktivitas olahraga seperti durasi, jarak, dan rute | Pencatatan sampah secara individual | **Pencatatan durasi, foto, dan riwayat aktivitas *clean-up*** |
-| **Fitur Sosial** | *Social feed*, *follow*, *kudos*, komentar, dan *club* | Lebih berfokus pada pengumpulan data lingkungan | ***Activity feed*, *follow/unfollow*, *like*, komentar, dan interaksi antar pengguna** |
-| **Pelaporan Lokasi** | Bukan fitur utama | Pelaporan dan pemetaan sampah | **Pelaporan lokasi kotor dengan foto, koordinat, kategori sampah, dan tingkat urgensi** |
-| **Gamifikasi** | *Leaderboard*, pencapaian, dan fitur kompetitif lainnya | Memiliki elemen kompetitif seperti *leaderboard* | **Poin, *badges*, *leaderboard*, dan *streak*** |
-| **Peta / Data Lokasi** | Menampilkan rute aktivitas | Memetakan data sampah | **Menampilkan lokasi *event* dan *location report*** |
+### Halaman yang sudah tersedia
 
-### B. Analisis Detail
+| Halaman | Modul | Keterangan |
+| --- | --- | --- |
+| Masuk, Daftar, Profil | 1 | Login, profil pengguna, tombol keluar. Form registrasi sudah ada dan menunggu endpoint |
+| Event | 2 | Halaman modul (dalam pengerjaan) |
+| Peta | 3 | Halaman modul (dalam pengerjaan) |
+| Feed | 4 | Halaman feed sudah terhubung ke API, endpoint sedang diperbaiki |
+| Peringkat | 5 | Leaderboard dengan pilihan periode (bulan ini, semua, lingkungan) dan ringkasan total, data langsung dari API |
+| Notifikasi | 5 | Daftar notifikasi dengan filter, tandai dibaca satu per satu atau sekaligus |
 
-1. **Domain & Posisi Produk**
-   * **Strava:** Berfokus pada domain kebugaran dan olahraga.
-   * **Litterati:** Berfokus pada pengumpulan data dan pemetaan *littering*.
-   * **PUNGUT:** Mengambil konteks pembersihan lingkungan seperti Litterati, kemudian mengadaptasi mekanisme *engagement* sosial seperti pada Strava.
-
-2. **Unit Aktivitas**
-   * **Strava:** Berfokus pada sesi latihan seperti lari atau bersepeda dengan data aktivitas seperti jarak, durasi, dan rute.
-   * **Litterati:** Berfokus pada pencatatan sampah secara individual.
-   * **PUNGUT:** Berfokus pada level *event* atau sesi *clean-up*, sehingga pengguna dapat mencatat kontribusinya tanpa perlu mendata setiap item sampah secara individual.
-
-3. **Fokus Produk & Pengelolaan Event**
-   * **Strava:** Berfokus pada aktivitas dan performa individu, dengan fitur sosial sebagai pendukung.
-   * **Litterati:** Berfokus pada pengumpulan dan pemetaan data lingkungan.
-   * **PUNGUT:** Pengorganisasian kegiatan bersama menjadi salah satu inti produk, mulai dari pembuatan acara, ajakan partisipasi, hingga pencatatan peserta dan aktivitas relawan.
-
-4. **Output Data & Skala**
-   * **Strava & Litterati:** Memiliki basis pengguna dan pemanfaatan data yang lebih matang.
-   * **PUNGUT:** Berfokus pada komunitas lokal dan berpotensi mengembangkan pemanfaatan data agregat untuk kolaborasi lingkungan.
-
-### C. Kesimpulan & *Product Positioning*
-
-> **PUNGUT tidak bersaing secara *head-to-head* dengan Strava maupun Litterati, melainkan mengisi celah di antara keduanya:**
-> * Strava memiliki *engagement* sosial yang kuat, tetapi berfokus pada domain olahraga.
-> * Litterati berfokus pada domain lingkungan dan pengumpulan data sampah, tetapi bukan pada pengorganisasian kegiatan *clean-up* bersama.
-> * **PUNGUT menggabungkan aktivitas *clean-up*, pengelolaan *event*, pencatatan kontribusi, dan interaksi komunitas dalam satu platform.**
-
-Dengan pendekatan tersebut, PUNGUT diharapkan dapat membantu mengubah kegiatan *clean-up* dari aktivitas yang dilakukan secara sesekali menjadi kegiatan komunitas yang dapat ditemukan, diikuti, dicatat, dan dilakukan secara konsisten.
+Navigasi utama memakai **bottom navigation bar** dengan lima tab: Feed, Event, Peta, Peringkat, dan Profil. Ikon lonceng untuk Notifikasi muncul di *app bar* setelah pengguna login.
 
 ---
 
-## 5. Daftar Modul, Deskripsi, dan PIC
+## 4. Peran Pengguna (Aktor)
 
-Berikut adalah pembagian modul utama beserta alokasi Person in Charge (PIC) untuk 5 anggota kelompok:
+| Peran | Hak akses |
+| --- | --- |
+| **Guest** (belum login) | Melihat daftar dan detail *event*, aktivitas publik, peta, dan *leaderboard*. |
+| **User / Volunteer** (sudah login) | Semua akses Guest, ditambah: bergabung atau membatalkan keikutsertaan *event*, membuat *event* dan laporan lokasi, mencatat aktivitas, *like* dan komentar, menerima notifikasi, serta memperoleh poin dan *badges*. Pembuat *event* otomatis menjadi penyelenggara, jadi tidak ada peran khusus *organizer*. |
+| **Admin** | Mengelola pengguna (*ban* dan *unban*), moderasi laporan dan konten, serta melihat dashboard ringkasan platform. |
 
-### 1. Modul Authentication & User Profile (PIC: Faaiz Abdallah Dhewanto)
-* **Authentication:** Mengelola proses registrasi pengguna baru, *login*, *logout*, serta manajemen sesi autentikasi.
-* **Profile & Settings:** Mengelola pembaruan data profil pengguna (nama, foto profil, bio) dan pengaturan akun.
-
-### 2. Modul Event Management & Location Report (PIC: Michelle Yuyun Margarethy Aritonang)
-* **Add Event:** Mengelola pembuatan, pembaruan, dan penghapusan *event* bersih-bersih (*CRUD* lokasi, jadwal, kuota relawan).
-* **Location Report:** Mengelola pembuatan dan pembaruan laporan titik lokasi kotor (*CRUD* foto, koordinat, kategori sampah, serta tingkat urgensi).
-
-### 3. Modul Maps & Interactive Location (PIC: Adinda Madya Aliyah)
-* **Maps Integration:** Menampilkan titik *report* lokasi kotor dan *event* aktif secara visual pada peta interaktif.
-* **Filter & Search:** Mengelola pemfilteran titik lokasi di peta berdasarkan status penanganan dan kategori sampah.
-
-### 4. Modul Activity Tracking & Community Feed (PIC: Kevin Ryan Ezekiel)
-* **Activity Tracking:** Mengelola pencatatan log aktivitas *clean-up* mandiri (durasi, foto sampah) serta riwayat aktivitas harian pengguna.
-* **Activity Feed:** Mengelola lini masa (*feed*) aktivitas publik, mekanisme *follow/unfollow*, serta interaksi *like* dan komentar antar relawan.
-
-### 5. Modul Gamifikasi, Analytics & System Administration (PIC: Muhammad Sabri)
-* **Streak & Statistics:** Perhitungan poin, *badges*, *leaderboard*, serta *streak* konsistensi aktivitas pengguna.
-* **Notification System:** Mengelola notifikasi dalam aplikasi (*push/in-app notification*) untuk *event* baru, ajakan, komentar, dan pengingat.
-* **Admin & User Dashboard:** Ringkasan aktivitas pengguna serta fasilitas pengelolaan *user*, moderasi konten/laporan, dan aksi *ban/unban* oleh Admin.
+Aplikasi mengenali peran dari data user yang dikirim server saat login (`is_admin`), dan saat ini menampilkannya di halaman profil. Menu admin sedang dikerjakan.
 
 ---
 
-## 6. Sumber Public API
+## 5. Alur Integrasi Data Aplikasi Mobile dengan Situs Web (PWS)
 
-* **Public API:** [Overpass API (OpenStreetMap)](https://www.overpass-api.de/)
-* **Dokumentasi API:** [Overpass API Wiki - OpenStreetMap](https://wiki.openstreetmap.org/wiki/Overpass_API#Introduction)
-* **Kegunaan:** Digunakan untuk mengambil data spasial peta serta menampilkan titik koordinat laporan lokasi kotor dan lokasi acara *clean-up* secara *real-time*.
+Aplikasi mobile dan situs web memakai **satu sumber data yang sama**, yaitu basis data pada proyek Django yang di-*deploy* di PWS. Aplikasi Flutter tidak memiliki data statis.
 
----
+```
+┌──────────────────┐   HTTPS + JSON    ┌─────────────────────────┐        ┌────────────────┐
+│  Aplikasi Flutter │ ───────────────▶ │  Django REST Framework   │ ─────▶ │  Basis data     │
+│  (PUNGUT Mobile)  │ ◀─────────────── │  /api/...  (PWS)         │ ◀───── │  (sama dgn web) │
+└──────────────────┘                   └─────────────────────────┘        └────────────────┘
+                                                    ▲
+                                       Situs web PUNGUT (template Django)
+```
 
-## 7. Jenis / Peran Pengguna (Target User & User Role)
+### Langkah demi langkah
 
-### A. Target User (Pengguna Sasaran)
-PUNGUT ditujukan untuk pengguna yang tertarik mengikuti dan mengorganisir kegiatan *clean-up* lingkungan, khususnya:
-* **Mahasiswa dan Anak Muda:** Individu yang tertarik mengikuti kegiatan sosial dan lingkungan serta ingin berpartisipasi dalam kegiatan *clean-up* bersama komunitas.
-* **Relawan Lingkungan:** Individu yang ingin menemukan, mengikuti, dan mencatat aktivitas *clean-up* yang mereka lakukan.
-* **Komunitas dan Organisasi:** Komunitas lingkungan, organisasi mahasiswa, atau kelompok masyarakat yang ingin mempublikasikan dan mengorganisir kegiatan *clean-up* serta mengajak lebih banyak orang untuk berpartisipasi.
+1. **Login.** Pengguna mengisi username dan password di aplikasi. Aplikasi mengirim `POST /api/auth/token/`. Django memeriksa akunnya (akun yang di-*ban* ditolak), lalu membalas dengan **token** dan data singkat user. Token disimpan di perangkat (`shared_preferences`) sehingga pengguna tidak perlu login ulang.
+2. **Memanggil endpoint.** Setiap *request* berikutnya otomatis membawa header `Authorization: Token <token>`. Pembungkus HTTP ini ada di `lib/core/api_client.dart`, jadi semua modul memakainya tanpa menulis ulang.
+3. **Django memproses.** Setiap endpoint (*view* DRF) membaca data dari model yang sama dengan situs web, memakai fungsi yang sama untuk perhitungan (misalnya *leaderboard*), lalu *serializer* mengubahnya menjadi **JSON**.
+4. **Flutter mengolah JSON.** Respons di-*decode* lalu diubah menjadi objek Dart lewat `fromJson` (contoh: `lib/modules/gamification/models.dart`).
+5. **Tampil di layar.** Halaman memanggil `setState`, lalu widget digambar ulang dengan data terbaru. Saat memuat, aplikasi menampilkan indikator loading. Saat gagal (server mati, token kedaluwarsa, tidak ada koneksi), aplikasi menampilkan pesan yang jelas dan tombol **Coba lagi**.
+6. **Mengirim data.** Aksi seperti menandai notifikasi dibaca, *like*, atau komentar dikirim dengan `POST` ke endpoint yang sesuai. Perubahan langsung tersimpan di basis data yang sama, sehingga **langsung terlihat di situs web**, dan sebaliknya.
+7. **Logout.** Aplikasi mengirim `POST /api/auth/logout/`, token dihapus dari server dan dari perangkat.
 
-### B. User Role & Hak Akses Fitur
-PUNGUT memiliki dua jenis pengguna utama, yaitu **User/Volunteer** dan **Admin**. Selain itu, pengguna yang belum melakukan autentikasi dapat mengakses beberapa informasi publik sebagai **Guest**.
+### Contoh: halaman Peringkat
 
-#### 1. Guest (Pengguna Tanpa Autentikasi)
-* **Hak Akses:** Dapat melihat informasi publik tanpa melakukan *login*.
-* **Kemampuan:**
-  * Melihat daftar kegiatan *clean-up* yang tersedia.
-  * Melihat detail kegiatan *clean-up*.
-  * Melihat posting atau aktivitas yang bersifat publik.
-  * Melihat *leaderboard* pengguna.
+```
+Flutter  LeaderboardPage
+   │  GET /api/gamification/leaderboard/?period=month
+   ▼
+Django   api_views.leaderboard()
+   │  hitung dengan verified_waste_leaders()  (fungsi yang sama dengan halaman web)
+   │  LeaderboardRowSerializer → JSON
+   ▼
+Flutter  Leaderboard.fromJson() → setState() → daftar peringkat tampil
+```
 
-#### 2. User / Volunteer (Pengguna Terautentikasi)
-* **Hak Akses:** Dapat menggunakan fitur utama PUNGUT setelah melakukan *login*.
-* **Kemampuan:**
-  * Mencari dan melihat kegiatan *clean-up*.
-  * Bergabung dan membatalkan keikutsertaan dalam kegiatan *clean-up*.
-  * Membuat dan membagikan posting mengenai aktivitas *clean-up*.
-  * Membuat kegiatan *clean-up* dan mengajak pengguna lain untuk berpartisipasi.
-  * Mencatat aktivitas dan kontribusi *clean-up* yang dilakukan.
-  * Memperoleh poin dan *achievement* berdasarkan aktivitas yang dilakukan.
-  * Mengikuti *challenge* dan melihat *leaderboard*.
+### Keamanan
 
-> **Catatan:** Setiap User/Volunteer dapat berperan sebagai penyelenggara (*organizer*) ketika membuat suatu kegiatan *clean-up*, sehingga tidak diperlukan *role* khusus untuk *organizer*.
-
-#### 3. Admin
-* **Hak Akses:** Memiliki akses pengelolaan dan moderasi penuh terhadap platform.
-* **Kemampuan:**
-  * Mengelola data pengguna (*user management*).
-  * Mengelola kegiatan *clean-up*.
-  * Melakukan moderasi terhadap unggahan dan konten pengguna.
-  * Menghapus atau menindak konten yang melanggar ketentuan platform.
+- Login memakai token, dan akun yang di-*ban* tidak bisa masuk.
+- Endpoint notifikasi wajib login, dan pengguna hanya bisa mengakses notifikasinya sendiri.
+- Aturan akses endpoint modul lain mengikuti implementasi masing-masing PIC.
+- CORS hanya aktif untuk path `/api/`.
 
 ---
 
-## 8. Tautan Deployment PWS
-* **URL Deployment PWS:** [https://muhammad-sabri51-pungut.pws.cs.ui.ac.id](https://muhammad-sabri51-pungut.pws.cs.ui.ac.id/)
+## 6. Teknologi
+
+| Bagian | Teknologi |
+| --- | --- |
+| Aplikasi mobile | Flutter (Dart), Material 3 |
+| Manajemen state | `provider` |
+| Pemanggilan API | `http` |
+| Penyimpanan token | `shared_preferences` |
+| *Web service* | Django REST Framework, `TokenAuthentication`, `django-cors-headers` |
+| Basis data | Sama dengan situs web (SQLite saat lokal, PostgreSQL di PWS) |
+
+### Struktur folder
+
+```
+lib/
+├── main.dart                  Titik awal aplikasi
+├── core/                      Dipakai semua modul
+│   ├── config.dart            Alamat server
+│   ├── api_client.dart        Pembungkus HTTP + penanganan error
+│   ├── session.dart           Status login dan token
+│   └── theme.dart             Warna dan font (selaras dengan situs web)
+├── shell/main_shell.dart      Navigasi bawah (satu tab per modul)
+├── widgets/                   Widget bersama
+└── modules/
+    ├── accounts/              Modul 1
+    ├── events/                Modul 2
+    ├── maps/                  Modul 3
+    ├── activity/              Modul 4
+    └── gamification/          Modul 5
+```
+
+Panduan menambahkan halaman dan memanggil API ada di [PANDUAN_DEV.md](PANDUAN_DEV.md).
 
 ---
 
-## 9. Tautan Desain Figma
-* **URL Design Figma:** [[Desain Wireframe / Low-Fi PUNGUT](https://www.figma.com/design/MJkJPD0q6hAz7bFhjU76Eb/Untitled?node-id=0-1&t=fIYTlm8FN3yXY4Z5-1)
-](https://www.figma.com/design/3KRhqR1P4zh8yblqcFtfuv/Pungut?node-id=0-1&t=OXg5jleUHtNtvnci-1)
+## 7. Menjalankan Aplikasi
+
+Aplikasi memerlukan server Django yang berjalan. Secara bawaan, aplikasi terhubung ke PWS. Untuk mengujinya ke server lokal:
+
+**Terminal 1: server Django** (repositori [PUNGUT-](https://github.com/pbp-c-tim6/PUNGUT-))
+
+```bash
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+**Terminal 2: aplikasi Flutter**
+
+```bash
+flutter pub get
+
+# Ke server lokal, lewat Chrome
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+
+# Ke server lokal, lewat emulator Android
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+
+# Ke PWS (bawaan)
+flutter run
+```
+
+### Menjalankan test
+
+```bash
+flutter analyze
+flutter test
+```
+
+### Membuat APK
+
+```bash
+flutter build apk --release
+```
+
+APK dirilis sebagai **Release** di repositori GitHub ini dan di **Bitrise**.
+
+---
+
+## 8. Penggunaan AI
+
+Tim menggunakan alat bantu AI sebagai *coding assistant*. Detail penggunaan, batasan, dan peninjauan ditulis oleh masing-masing PIC untuk modulnya.
+
+### Modul 5: Gamifikasi, Analytics & System Administration (Muhammad Sabri)
+
+**Alat yang digunakan:** Claude Code (Anthropic) di VS Code.
+
+**Jenis bantuan:** menyusun kerangka aplikasi Flutter bersama (navigasi, klien API, sesi login, tema), termasuk halaman awal tiap modul serta file `api_urls.py` kosong di tiap app Django. AI juga menulis endpoint DRF dan halaman Flutter untuk *leaderboard* dan notifikasi, *unit test* Django dan Flutter, serta membantu menelusuri *error*.
+
+**Batasan yang ditetapkan developer:** AI boleh mengubah file tetapi tidak boleh melakukan *commit* atau *push*. *Commit*, *push*, dan *pull request* modul 5 dilakukan oleh developer pada *branch* terpisah. Setelah kerangka bersama selesai, AI hanya mengubah file modul 5 dan file bersama yang diminta developer.
+
+**Keterbatasan AI dan perbaikan manual:** AI sempat salah menandai endpoint Activity sebagai berjalan karena hanya melihat hasil `manage.py check`. Kesalahan ini ditemukan saat audit dengan data uji, lalu statusnya dikoreksi. Masalah di modul lain dilaporkan ke anggota terkait.
+
+### Modul 1–4
+
+> _Diisi oleh masing-masing PIC: alat AI yang digunakan, jenis bantuan, contoh prompt, dan penegasan bahwa keputusan diambil oleh developer._
+
+---
+
+## Lampiran
+
+Bagian berikut dipertahankan dari README sebelumnya.
+
+<details>
+<summary>Penggunaan AI pada Proyek Tengah Semester (situs web)</summary>
+
+## 11. Penggunaan AI
+
+Selama proses pengembangan PUNGUT, tim menggunakan alat bantu AI (seperti GitHub Copilot dan ChatGPT) sebagai *coding assistant* untuk mempercepat penulisan kode, membantu analisis kode, dan mengeksplorasi alternatif implementasi. Penggunaan AI bersifat **membantu**, bukan menggantikan keputusan pengembangan. Seluruh keputusan mengenai fitur yang diimplementasikan, standar kualitas, arsitektur, serta detail perubahan pada setiap fitur tetap diambil oleh developer yang bersangkutan.
+
+Berikut adalah rincian penggunaan AI per modul:
+
+### a. Modul Authentication & User Profile (Faaiz Abdallah Dhewanto)
+
+GitHub Copilot digunakan untuk membantu penulisan *codebase* pada modul ini. *Prompt* yang digunakan mencakup instruksi spesifik terkait implementasi fitur (seperti implementasi *modal*, interaktivitas *tab profile*, dan lain-lain), serta analisis kode untuk membantu pemahaman developer terhadap alur yang sedang dikerjakan. Keputusan mengenai fitur apa yang diimplementasikan, apakah suatu fitur sudah memenuhi standar, serta detail perubahan pada fitur tertentu dilakukan sepenuhnya oleh developer.
+
+### b. Modul Event Management & Location Report (Michelle Yuyun Margarethy Aritonang)
+
+> _[Isi dengan alat AI yang digunakan (mis. GitHub Copilot / ChatGPT), jenis bantuan (mis. scaffolding CRUD, validasi form, dsb.), contoh prompt, dan penegasan bahwa keputusan desain & kualitas fitur diambil oleh developer.]_
+
+### c. Modul Maps & Interactive Location (Adinda Madya Aliyah)
+
+> _[Isi dengan alat AI yang digunakan (mis. GitHub Copilot / ChatGPT), jenis bantuan (mis. integrasi Overpass API, render marker peta, filter/search, dsb.), contoh prompt, dan penegasan bahwa keputusan desain & kualitas fitur diambil oleh developer.]_
+
+### d. Modul Activity Tracking & Community Feed (Kevin Ryan Ezekiel)
+
+**Alat yang digunakan:** Gemini (Antigravity Agent) sebagai *coding assistant* interactive dengan fitur membaca codebase, membantu refactoring, dan pemeriksaan pengujian lokal.
+
+**Jenis bantuan:**
+- Implementasi fitur CRUD aktivitas, upload & validasi foto, filter & sort pada feed, interaksi sosial (like, komentar, reply), serta aturan pada penghapusan aktivitas.
+- Penyusunan rangkaian unit test models/forms/views/AJAX serta functional test Selenium.
+- Perbaikan styling UI (tata letak grid, centering empty state, badge).
+
+**Strategi prompt:** instruksi disampaikan berbasis kebutuhan penjelasan & pendekatan kebutuhan fitur dan aturan bisnis yang jelas, dilanjutkan dengan review dan verifikasi bertahap.
+Contoh prompt:
+- *"Tolong analisa hubungan hapus aktivitas dengan point gain dan leaderboard, apakah point otomatis hilang jika aktivitas dihapus, apa pendekatan terbaiknya?"*
+- *"Apa pendekatan yang tepat agar pada tab activity, sebuah activity berstatus pending hanya dapat dilihat oleh creator, sementara tetap hidden dari user lain dan tetap dapat diverifikasi oleh host event?"*
+- *"Tolong periksa diff dan pastikan tidak ada styling modul lain yang rusak"* dilakukan sebelum melakukan push secara manual
+
+**Batasan yang ditetapkan developer:** AI bertindak murni sebagai asisten, bukan pengambil keputusan. Kendali penuh terhadap logika bisnis, arsitektur data, dan tinjauan kode berada sepenuhnya di tangan developer. Selain itu, seluruh tindakan git commit, push, pull request, maupun merge pull request pada main dilakukan secara sadar dan manual oleh developer. AI juga dibatasi untuk fokus memodifikasi modul Activity dan template/style terkait tanpa merusak fungsionalitas modul anggota kelompok lain.
+
+**Keterbatasan AI dan perbaikan manual:**
+- Developer menetapkan pembatasan ketat di mana aktivitas yang sudah terverifikasi tidak boleh dihapus demi menjaga integritas poin dan leaderboard.
+- AI menghasilkan beberapa ketidaksesuaian visual (ukuran avatar yang tertimpa class global, alignment status kosong) yang kemudian diperiksa dan disempurnakan manual.
+- Developer mengoreksi struktur test suite awal AI menjadi terpisah per domain (test_models, test_forms, test_views_extended, test_ajax, test_browser) agar lebih modular dan terarah.
+- AI sempat membuat data uji dengan status verifikasi pending tanpa menyertakan objek Event, sehingga melanggar aturan database (CHECK constraint). Masalah ini diidentifikasi dan diperbaiki dengan melengkapi relasi event pada setiap skenario tes.
+
+### e. Modul Gamifikasi, Analytics & System Administration (Muhammad Sabri)
+
+**Alat yang digunakan:** hanya **Claude Code** (Anthropic) di VS Code, sebagai *coding assistant* yang bisa membaca repo, menjalankan perintah (`check`, test, `git status`), dan menulis kode.
+
+**Jenis bantuan:**
+- Implementasi fitur modul 5: leaderboard & badges, *streak* mingguan, notifikasi (*signals*), Dashboard Saya, dashboard admin (moderasi laporan, moderasi konten, ban/unban), ajakan ke event, Django Form, dan AJAX.
+- Penulisan *unit test* dan *functional test* (Selenium), serta pengukuran *coverage*.
+- *Debugging*: error setelah *merge*/*pull*, konflik *migration*, dan error saat *deploy* ke PWS.
+- Pengecekan sebelum *push*: simulasi *merge* dengan `main` dan menjalankan test di salinan repo terpisah.
+
+**Strategi prompt:** kebutuhan disampaikan dalam bahasa sehari-hari beserta aturannya, lalu hasil dicek dan dikoreksi secara bertahap. Contoh prompt:
+- *"Streak mingguan, baru dianggap aktif setelah 3 minggu berturut-turut, gambarnya dimulai dari biji lalu tunas, pohon muda, pohon dewasa."*
+- *"Badges ini ga usah ada namanya, buat 1 doang yang isinya lock sama unlock."*
+- *"Tambahkan AJAX dan Django form"* setelah membandingkan rubrik penilaian dengan kondisi modul.
+- *"Cek dulu sebelum gw push"* untuk memastikan perubahan aman digabung dengan pekerjaan anggota lain.
+
+**Batasan yang ditetapkan developer:** 
+- Awalnya AI hanya boleh membaca dan memberi saran; kode diberikan sebagai teks dan disalin manual. Setelah itu AI boleh mengubah file, tetapi **tidak boleh melakukan commit atau push**. Seluruh commit, push, dan Pull Request dilakukan oleh developer.
+- AI hanya mengubah file modul 5. Perubahan pada file anggota lain dilakukan hanya dengan izin pemiliknya; selebihnya bug dilaporkan ke anggota terkait.
+
+**Keterbatasan AI dan perbaikan manual:**
+- AI sempat langsung mengubah file saat masih diminta hanya memberi saran; developer meminta perubahan itu dibatalkan dan aturan kerja diperjelas.
+- Beberapa usulan AI ditolak atau diubah oleh developer: fitur *level* dibatalkan, tab "Dashboard Saya" dipindah ke menu profil, filter tab Badges dihapus, dan menu Event/Laporan di sidebar admin dihapus.
+- Aturan perhitungan berat sampah ditentukan developer: kg dihitung dari laporan yang diverifikasi admin **dan** aktivitas event yang diverifikasi penyelenggara.
+- AI tidak bisa melihat dashboard/log PWS; developer menyalin log error sehingga penyebabnya (library `psycopg2` dan variabel database yang belum diisi) bisa ditemukan.
+- Beberapa test pertama yang ditulis AI salah asumsi (misalnya jumlah badge yang diperoleh dan format HTML profil yang diubah anggota lain), lalu diperbaiki setelah test dijalankan.
+
+Keputusan fitur, aturan bisnis, tampilan akhir, dan kapan perubahan digabungkan tetap diambil oleh developer. Seluruh kode yang dihasilkan dijalankan, diuji, dan ditinjau sebelum di-*merge*.
+
+### Catatan Umum
+
+- AI digunakan sebagai **alat bantu penulisan dan eksplorasi**, bukan sebagai pengambil keputusan.
+- Semua kode yang dihasilkan AI ditinjau, diuji, dan disesuaikan oleh developer sebelum di-*merge*.
+- Keputusan terkait arsitektur, pemilihan *library*, standar kualitas, serta cakupan fitur sepenuhnya berada di tangan tim developer.
+
+</details>
+
+<details>
+<summary>Rencana integrasi awal oleh Faaiz (ditulis sebelum DRF diterapkan)</summary>
 
 ## 10. Rencana Integrasi Flutter ↔ Django
 
@@ -305,79 +474,4 @@ Per modul selesai jika: terhubung API nyata, menangani loading/empty/error, mena
 | 6 — QA | ⬜ |
 | 7 — Rilis | ⬜ |
 
----
-## 11. Penggunaan AI
-
-Selama proses pengembangan PUNGUT, tim menggunakan alat bantu AI (seperti GitHub Copilot dan ChatGPT) sebagai *coding assistant* untuk mempercepat penulisan kode, membantu analisis kode, dan mengeksplorasi alternatif implementasi. Penggunaan AI bersifat **membantu**, bukan menggantikan keputusan pengembangan. Seluruh keputusan mengenai fitur yang diimplementasikan, standar kualitas, arsitektur, serta detail perubahan pada setiap fitur tetap diambil oleh developer yang bersangkutan.
-
-Berikut adalah rincian penggunaan AI per modul:
-
-### a. Modul Authentication & User Profile (Faaiz Abdallah Dhewanto)
-
-GitHub Copilot digunakan untuk membantu penulisan *codebase* pada modul ini. *Prompt* yang digunakan mencakup instruksi spesifik terkait implementasi fitur (seperti implementasi *modal*, interaktivitas *tab profile*, dan lain-lain), serta analisis kode untuk membantu pemahaman developer terhadap alur yang sedang dikerjakan. Keputusan mengenai fitur apa yang diimplementasikan, apakah suatu fitur sudah memenuhi standar, serta detail perubahan pada fitur tertentu dilakukan sepenuhnya oleh developer.
-
-### b. Modul Event Management & Location Report (Michelle Yuyun Margarethy Aritonang)
-
-> _[Isi dengan alat AI yang digunakan (mis. GitHub Copilot / ChatGPT), jenis bantuan (mis. scaffolding CRUD, validasi form, dsb.), contoh prompt, dan penegasan bahwa keputusan desain & kualitas fitur diambil oleh developer.]_
-
-### c. Modul Maps & Interactive Location (Adinda Madya Aliyah)
-
-> _[Isi dengan alat AI yang digunakan (mis. GitHub Copilot / ChatGPT), jenis bantuan (mis. integrasi Overpass API, render marker peta, filter/search, dsb.), contoh prompt, dan penegasan bahwa keputusan desain & kualitas fitur diambil oleh developer.]_
-
-### d. Modul Activity Tracking & Community Feed (Kevin Ryan Ezekiel)
-
-**Alat yang digunakan:** Gemini (Antigravity Agent) sebagai *coding assistant* interactive dengan fitur membaca codebase, membantu refactoring, dan pemeriksaan pengujian lokal.
-
-**Jenis bantuan:**
-- Implementasi fitur CRUD aktivitas, upload & validasi foto, filter & sort pada feed, interaksi sosial (like, komentar, reply), serta aturan pada penghapusan aktivitas.
-- Penyusunan rangkaian unit test models/forms/views/AJAX serta functional test Selenium.
-- Perbaikan styling UI (tata letak grid, centering empty state, badge).
-
-**Strategi prompt:** instruksi disampaikan berbasis kebutuhan penjelasan & pendekatan kebutuhan fitur dan aturan bisnis yang jelas, dilanjutkan dengan review dan verifikasi bertahap.
-Contoh prompt:
-- *"Tolong analisa hubungan hapus aktivitas dengan point gain dan leaderboard, apakah point otomatis hilang jika aktivitas dihapus, apa pendekatan terbaiknya?"*
-- *"Apa pendekatan yang tepat agar pada tab activity, sebuah activity berstatus pending hanya dapat dilihat oleh creator, sementara tetap hidden dari user lain dan tetap dapat diverifikasi oleh host event?"*
-- *"Tolong periksa diff dan pastikan tidak ada styling modul lain yang rusak"* dilakukan sebelum melakukan push secara manual
-
-**Batasan yang ditetapkan developer:** AI bertindak murni sebagai asisten, bukan pengambil keputusan. Kendali penuh terhadap logika bisnis, arsitektur data, dan tinjauan kode berada sepenuhnya di tangan developer. Selain itu, seluruh tindakan git commit, push, pull request, maupun merge pull request pada main dilakukan secara sadar dan manual oleh developer. AI juga dibatasi untuk fokus memodifikasi modul Activity dan template/style terkait tanpa merusak fungsionalitas modul anggota kelompok lain.
-
-**Keterbatasan AI dan perbaikan manual:**
-- Developer menetapkan pembatasan ketat di mana aktivitas yang sudah terverifikasi tidak boleh dihapus demi menjaga integritas poin dan leaderboard.
-- AI menghasilkan beberapa ketidaksesuaian visual (ukuran avatar yang tertimpa class global, alignment status kosong) yang kemudian diperiksa dan disempurnakan manual.
-- Developer mengoreksi struktur test suite awal AI menjadi terpisah per domain (test_models, test_forms, test_views_extended, test_ajax, test_browser) agar lebih modular dan terarah.
-- AI sempat membuat data uji dengan status verifikasi pending tanpa menyertakan objek Event, sehingga melanggar aturan database (CHECK constraint). Masalah ini diidentifikasi dan diperbaiki dengan melengkapi relasi event pada setiap skenario tes.
-
-### e. Modul Gamifikasi, Analytics & System Administration (Muhammad Sabri)
-
-**Alat yang digunakan:** hanya **Claude Code** (Anthropic) di VS Code, sebagai *coding assistant* yang bisa membaca repo, menjalankan perintah (`check`, test, `git status`), dan menulis kode.
-
-**Jenis bantuan:**
-- Implementasi fitur modul 5: leaderboard & badges, *streak* mingguan, notifikasi (*signals*), Dashboard Saya, dashboard admin (moderasi laporan, moderasi konten, ban/unban), ajakan ke event, Django Form, dan AJAX.
-- Penulisan *unit test* dan *functional test* (Selenium), serta pengukuran *coverage*.
-- *Debugging*: error setelah *merge*/*pull*, konflik *migration*, dan error saat *deploy* ke PWS.
-- Pengecekan sebelum *push*: simulasi *merge* dengan `main` dan menjalankan test di salinan repo terpisah.
-
-**Strategi prompt:** kebutuhan disampaikan dalam bahasa sehari-hari beserta aturannya, lalu hasil dicek dan dikoreksi secara bertahap. Contoh prompt:
-- *"Streak mingguan, baru dianggap aktif setelah 3 minggu berturut-turut, gambarnya dimulai dari biji lalu tunas, pohon muda, pohon dewasa."*
-- *"Badges ini ga usah ada namanya, buat 1 doang yang isinya lock sama unlock."*
-- *"Tambahkan AJAX dan Django form"* setelah membandingkan rubrik penilaian dengan kondisi modul.
-- *"Cek dulu sebelum gw push"* untuk memastikan perubahan aman digabung dengan pekerjaan anggota lain.
-
-**Batasan yang ditetapkan developer:** 
-- Awalnya AI hanya boleh membaca dan memberi saran; kode diberikan sebagai teks dan disalin manual. Setelah itu AI boleh mengubah file, tetapi **tidak boleh melakukan commit atau push**. Seluruh commit, push, dan Pull Request dilakukan oleh developer.
-- AI hanya mengubah file modul 5. Perubahan pada file anggota lain dilakukan hanya dengan izin pemiliknya; selebihnya bug dilaporkan ke anggota terkait.
-
-**Keterbatasan AI dan perbaikan manual:**
-- AI sempat langsung mengubah file saat masih diminta hanya memberi saran; developer meminta perubahan itu dibatalkan dan aturan kerja diperjelas.
-- Beberapa usulan AI ditolak atau diubah oleh developer: fitur *level* dibatalkan, tab "Dashboard Saya" dipindah ke menu profil, filter tab Badges dihapus, dan menu Event/Laporan di sidebar admin dihapus.
-- Aturan perhitungan berat sampah ditentukan developer: kg dihitung dari laporan yang diverifikasi admin **dan** aktivitas event yang diverifikasi penyelenggara.
-- AI tidak bisa melihat dashboard/log PWS; developer menyalin log error sehingga penyebabnya (library `psycopg2` dan variabel database yang belum diisi) bisa ditemukan.
-- Beberapa test pertama yang ditulis AI salah asumsi (misalnya jumlah badge yang diperoleh dan format HTML profil yang diubah anggota lain), lalu diperbaiki setelah test dijalankan.
-
-Keputusan fitur, aturan bisnis, tampilan akhir, dan kapan perubahan digabungkan tetap diambil oleh developer. Seluruh kode yang dihasilkan dijalankan, diuji, dan ditinjau sebelum di-*merge*.
-
-### Catatan Umum
-
-- AI digunakan sebagai **alat bantu penulisan dan eksplorasi**, bukan sebagai pengambil keputusan.
-- Semua kode yang dihasilkan AI ditinjau, diuji, dan disesuaikan oleh developer sebelum di-*merge*.
-- Keputusan terkait arsitektur, pemilihan *library*, standar kualitas, serta cakupan fitur sepenuhnya berada di tangan tim developer.
+</details>

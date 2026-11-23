@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -84,6 +85,26 @@ void main() {
     expect(find.textContaining('Masuk untuk melihat peringkat'), findsOneWidget);
 
     expect(periods, ['month', 'all', 'neighborhood']);
+  });
+
+  testWidgets('jawaban periode lama tidak menimpa periode baru', (tester) async {
+    final month = Completer<http.Response>();
+    final client = MockClient((req) {
+      final period = req.url.queryParameters['period']!;
+      return period == 'month' ? month.future : Future.value(jsonResponse(leaderboardJson(period)));
+    });
+
+    await tester.pumpWidget(wrap(const LeaderboardPage(), client));
+    await tester.pump();
+    await tester.tap(find.text('Semua'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Budi Santoso'), findsOneWidget);
+
+    month.complete(jsonResponse(leaderboardJson('month')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Budi Santoso'), findsOneWidget);
   });
 
   testWidgets('leaderboard menampilkan error dan tombol coba lagi', (tester) async {

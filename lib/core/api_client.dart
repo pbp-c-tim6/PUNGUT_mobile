@@ -40,6 +40,9 @@ class ApiClient {
   final void Function()? onUnauthorized;
   final http.Client _client;
 
+  static const _timeout = Duration(seconds: 20);
+  static const _uploadTimeout = Duration(seconds: 60);
+
   Uri _uri(String path, [Map<String, dynamic>? query]) {
     final uri = Uri.parse(AppConfig.absoluteUrl(path));
     if (query == null || query.isEmpty) return uri;
@@ -88,29 +91,37 @@ class ApiClient {
         ..fields.addAll(fields)
         ..files.addAll(files);
       return http.Response.fromStream(await _client.send(request));
-    });
+    }, timeout: _uploadTimeout);
   }
 
-  Future<dynamic> _send(Future<http.Response> Function() request) async {
+  Future<dynamic> _send(
+    Future<http.Response> Function() request, {
+    Duration timeout = _timeout,
+  }) async {
     final http.Response response;
     try {
-      response = await request();
+      response = await request().timeout(timeout);
     } catch (_) {
       throw ApiException('Tidak bisa terhubung ke server. Cek koneksi internet.');
     }
 
     // DRF tidak menyertakan charset, jadi decode manual sebagai UTF-8.
-    final text = utf8.decode(response.bodyBytes);
     Object? data;
-    if (text.isNotEmpty) {
-      try {
-        data = jsonDecode(text);
-      } on FormatException {
-        data = null;
-      }
+    var readable = true;
+    try {
+      final text = utf8.decode(response.bodyBytes);
+      if (text.isNotEmpty) data = jsonDecode(text);
+    } on FormatException {
+      readable = false;
     }
 
-    if (response.statusCode >= 200 && response.statusCode < 300) return data;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (readable) return data;
+      throw ApiException(
+        'Jawaban server tidak bisa dibaca. Coba lagi nanti.',
+        statusCode: response.statusCode,
+      );
+    }
 
     if (response.statusCode == 401 && tokenProvider() != null) {
       onUnauthorized?.call();
