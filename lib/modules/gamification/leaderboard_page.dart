@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import 'dashboard_page.dart';
 import 'models.dart';
 
 /// Modul 5 - Gamifikasi, Analytics & System Administration (PIC: Muhammad Sabri).
@@ -75,6 +76,15 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          if (loggedIn) ...[
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const DashboardPage())),
+              icon: const Icon(Icons.insights_outlined),
+              label: const Text('Dashboard Saya'),
+            ),
+            const SizedBox(height: 12),
+          ],
           SegmentedButton<String>(
             segments: [
               for (final e in _periods.entries)

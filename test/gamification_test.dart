@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import 'package:pungut/core/api_client.dart';
 import 'package:pungut/core/session.dart';
 import 'package:pungut/core/theme.dart';
+import 'package:pungut/modules/gamification/badges_page.dart';
+import 'package:pungut/modules/gamification/dashboard_page.dart';
 import 'package:pungut/modules/gamification/leaderboard_page.dart';
 import 'package:pungut/modules/gamification/notifications_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,8 +60,102 @@ Widget wrap(Widget child, http.Client client) {
   );
 }
 
+const streakJson = {
+  'current': 0,
+  'building': 2,
+  'longest': 0,
+  'min_weeks': 3,
+  'active_this_week': true,
+  'stage_label': 'Biji',
+  'next_label': 'Tunas',
+  'weeks_to_next': 1,
+};
+
+const firstPickup = {
+  'name': 'First pickup',
+  'description': 'Selesaikan clean-up pertamamu',
+  'tone': 1,
+  'target': 1,
+  'current': 1,
+  'unit': 'clean-up',
+  'earned': true,
+};
+
+const century = {
+  'name': 'Century club',
+  'description': 'Kumpulkan total 100 kg',
+  'tone': 1,
+  'target': 100,
+  'current': 30.5,
+  'unit': 'kg',
+  'earned': false,
+};
+
+const earlyBird = {
+  'name': 'Early bird',
+  'description': 'Ikuti 10 clean-up pagi',
+  'tone': 4,
+  'target': 10,
+  'current': null,
+  'unit': 'event',
+  'earned': false,
+};
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('badges menampilkan progres dan badge tanpa data', (tester) async {
+    final client = MockClient((_) async => jsonResponse({
+          'earned_count': 1,
+          'total_count': 3,
+          'percent': 33,
+          'next_badge': century,
+          'streak': streakJson,
+          'results': [firstPickup, century, earlyBird],
+        }));
+
+    await tester.pumpWidget(wrap(const BadgesView(), client));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 dari 3 badge diperoleh'), findsOneWidget);
+    expect(find.text('Membangun 2/3'), findsOneWidget);
+    expect(find.text('30.5 / 100 kg'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Segera hadir'), 200);
+    expect(find.text('Segera hadir'), findsOneWidget);
+  });
+
+  testWidgets('dashboard menampilkan ringkasan milik user', (tester) async {
+    final client = MockClient((req) async {
+      expect(req.url.path, '/api/gamification/me/');
+      return jsonResponse({
+        'total_kg': 12.5,
+        'cleanups': 4,
+        'pending_reports': 1,
+        'joined_count': 2,
+        'rank': 3,
+        'leader_count': 9,
+        'streak': streakJson,
+        'earned_count': 1,
+        'badge_total': 12,
+        'earned_badges': [firstPickup],
+        'upcoming_events': [
+          {'id': 1, 'title': 'Bersih Pantai', 'event_date': '2026-12-01T08:00:00Z', 'location_name': 'Ancol'},
+        ],
+        'recent_activities': [
+          {'id': 1, 'title': '', 'created_at': '2026-11-20T08:00:00Z', 'duration_minutes': 45, 'verification_status': 'pending'},
+        ],
+      });
+    });
+
+    await tester.pumpWidget(wrap(const DashboardView(), client));
+    await tester.pumpAndSettle();
+
+    expect(find.text('12.5 kg'), findsOneWidget);
+    expect(find.text('#3'), findsOneWidget);
+    expect(find.text('1 menunggu verifikasi'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Aktivitas clean-up'), 200);
+    expect(find.textContaining('Menunggu verifikasi'), findsOneWidget);
+  });
 
   testWidgets('leaderboard menampilkan data API dan bisa ganti periode', (tester) async {
     final periods = <String>[];
