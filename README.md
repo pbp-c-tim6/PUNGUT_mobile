@@ -73,11 +73,11 @@ Semua endpoint berada di bawah `/api/` pada proyek Django. Pembaruan terakhir: 2
 | 1 | `/api/accounts/...` (profil) | GET, PATCH | Login | 🚧 Dikerjakan |
 | 2 | `/api/events/...` | GET, POST | Publik / Login | 🚧 Dikerjakan |
 | 3 | `/api/maps/locations/` | GET, POST | Publik | ✅ Berjalan |
-| 4 | `/api/activity/` | GET | Publik | ⚠️ Sedang diperbaiki |
-| 4 | `/api/activity/create/` | POST | Login | ⚠️ Sedang diperbaiki |
-| 4 | `/api/activity/<id>/` | GET | Publik | ⚠️ Sedang diperbaiki |
-| 4 | `/api/activity/<id>/like/` | POST | Login | ⚠️ Sedang diperbaiki |
-| 4 | `/api/activity/<id>/comments/` | GET, POST | Publik / Login | ⚠️ Sedang diperbaiki |
+| 4 | `/api/activity/` | GET | Publik | ✅ Berjalan |
+| 4 | `/api/activity/create/` | POST | Login | 🚧 Dikerjakan |
+| 4 | `/api/activity/<id>/` | GET | Publik | 🚧 Dikerjakan |
+| 4 | `/api/activity/<id>/like/` | POST | Login | 🚧 Dikerjakan |
+| 4 | `/api/activity/<id>/comments/` | GET, POST | Publik / Login | 🚧 Dikerjakan |
 | 5 | `/api/gamification/leaderboard/?period=month\|all\|neighborhood` | GET | Publik | ✅ Berjalan |
 | 5 | `/api/gamification/notifications/?filter=...` | GET | Login | ✅ Berjalan |
 | 5 | `/api/gamification/notifications/<id>/read/` | POST | Login | ✅ Berjalan |
@@ -93,7 +93,7 @@ Semua endpoint berada di bawah `/api/` pada proyek Django. Pembaruan terakhir: 2
 | Masuk, Daftar, Profil | 1 | Login, profil pengguna, tombol keluar. Form registrasi sudah ada dan menunggu endpoint |
 | Event | 2 | Halaman modul (dalam pengerjaan) |
 | Peta | 3 | Halaman modul (dalam pengerjaan) |
-| Feed | 4 | Halaman feed sudah terhubung ke API, endpoint sedang diperbaiki |
+| Feed | 4 | Halaman feed aktivitas sudah terhubung ke API dan berjalan |
 | Peringkat | 5 | Leaderboard dengan pilihan periode (bulan ini, semua, lingkungan) dan ringkasan total, data langsung dari API |
 | Notifikasi | 5 | Daftar notifikasi dengan filter, tandai dibaca satu per satu atau sekaligus |
 
