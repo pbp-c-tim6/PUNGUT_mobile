@@ -8,6 +8,7 @@ import '../modules/events/events_page.dart';
 import '../modules/gamification/leaderboard_page.dart';
 import '../modules/gamification/notifications_page.dart';
 import '../modules/maps/maps_page.dart';
+import '../widgets/pungut_logo.dart';
 
 class _Tab {
   const _Tab(this.label, this.title, this.icon, this.selectedIcon, this.page);
@@ -46,7 +47,16 @@ class _MainShellState extends State<MainShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tab.title),
+        title: tab.title == 'PUNGUT'
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const PungutLogo(size: 28),
+                  const SizedBox(width: 10),
+                  Text(tab.title),
+                ],
+              )
+            : Text(tab.title),
         actions: [
           if (loggedIn)
             IconButton(

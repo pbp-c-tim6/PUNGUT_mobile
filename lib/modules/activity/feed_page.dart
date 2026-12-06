@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session.dart';
+import '../../widgets/pungut_logo.dart';
 import 'models.dart';
 
 /// Modul 4 - Activity Tracking & Community Feed (PIC: Kevin Ryan Ezekiel).
@@ -94,7 +95,7 @@ class _FeedPageState extends State<FeedPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.eco_outlined, size: 56, color: theme.colorScheme.outline),
+                    const PungutLogo(size: 56),
                     const SizedBox(height: 12),
                     Text(
                       'Belum ada aktivitas',
