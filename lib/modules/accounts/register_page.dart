@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session.dart';
-import '../../core/theme.dart';
+import '../../widgets/pungut_logo.dart';
 
 /// Modul 1 - Registrasi akun.
 class RegisterPage extends StatefulWidget {
@@ -110,11 +110,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.eco_outlined,
-                      size: 56,
-                      color: PungutColors.green,
-                    ),
+                    const Center(child: PungutLogo(size: 56)),
                     const SizedBox(height: 12),
                     Text(
                       'Bergabung dengan PUNGUT',
