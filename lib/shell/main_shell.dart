@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/session.dart';
+import '../core/theme.dart';
 import '../modules/accounts/profile_page.dart';
 import '../modules/activity/feed_page.dart';
 import '../modules/events/events_page.dart';
@@ -40,14 +41,25 @@ class _MainShellState extends State<MainShell> {
 
   int _index = 0;
 
+  String _initials(CurrentUser? user) {
+    if (user == null) return 'FN';
+    final name = user.displayName.trim();
+    if (name.isEmpty) return user.username.substring(0, 1).toUpperCase();
+    final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.length == 1) return parts[0].substring(0, 1).toUpperCase();
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final loggedIn = context.select<Session, bool>((s) => s.isLoggedIn);
+    final session = context.watch<Session>();
+    final loggedIn = session.isLoggedIn;
     final tab = _tabs[_index];
+    final isFeed = tab.title == 'PUNGUT';
 
     return Scaffold(
       appBar: AppBar(
-        title: tab.title == 'PUNGUT'
+        title: isFeed
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -58,7 +70,40 @@ class _MainShellState extends State<MainShell> {
               )
             : Text(tab.title),
         actions: [
-          if (loggedIn)
+          if (isFeed) ...[
+            IconButton(
+              tooltip: loggedIn ? 'Notifikasi' : null,
+              icon: const Icon(Icons.notifications_outlined, color: PungutColors.ink),
+              onPressed: () {
+                if (loggedIn) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const NotificationsPage()),
+                  );
+                } else {
+                  setState(() => _index = 4);
+                }
+              },
+            ),
+            const SizedBox(width: 4),
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: GestureDetector(
+                onTap: () => setState(() => _index = 4),
+                child: CircleAvatar(
+                  radius: 19,
+                  backgroundColor: const Color(0xFFA7DEC9),
+                  child: Text(
+                    _initials(session.user),
+                    style: const TextStyle(
+                      color: PungutColors.ink,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ] else if (loggedIn)
             IconButton(
               tooltip: 'Notifikasi',
               icon: const Icon(Icons.notifications_outlined),
