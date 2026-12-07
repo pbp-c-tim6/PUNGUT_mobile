@@ -64,10 +64,9 @@ void main() {
     expect(received?.method, 'GET');
     expect(received?.url.path, '/api/events/');
     expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
-    expect(find.text('Pantai'), findsOneWidget);
+    expect(find.text('Pantai'), findsNWidgets(2));
     expect(find.text('Pantai Ancol, Jakarta Utara'), findsOneWidget);
-    expect(find.text('Penyelenggara: michelle'), findsOneWidget);
-    expect(find.text('Kuota 25 volunteer'), findsOneWidget);
+    expect(find.text('0 dari 25 peserta · michelle'), findsOneWidget);
     expect(
       find.text('Kumpul di pintu timur dan bawa botol minum.'),
       findsOneWidget,
@@ -83,7 +82,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Belum ada event clean-up yang tersedia.'),
+      find.text(
+        'Belum ada event yang sesuai. Coba ubah filter atau buat aksi baru.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Muat ulang'), findsOneWidget);
@@ -99,7 +100,7 @@ void main() {
         return jsonResponse({'detail': 'Server sedang sibuk.'}, 503);
       }
       return jsonResponse([
-        {'title': 'Aksi Bersih Taman'},
+        {'id': 1, 'title': 'Aksi Bersih Taman'},
       ]);
     });
 
@@ -124,10 +125,7 @@ void main() {
     await tester.pumpWidget(eventsApp(client));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Data event dari server tidak dapat dibaca.'),
-      findsOneWidget,
-    );
+    expect(find.text('Data event dari server tidak sesuai.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsOneWidget);
   });
 
@@ -142,6 +140,7 @@ void main() {
     final client = MockClient(
       (_) async => jsonResponse([
         {
+          'id': 22,
           'title': 'Aksi Bersih Lingkungan Bersama Komunitas Jakarta Utara',
           'description':
               'Kegiatan membersihkan area taman dan saluran air bersama warga.',

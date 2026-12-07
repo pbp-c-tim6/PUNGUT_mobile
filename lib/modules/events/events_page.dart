@@ -1,15 +1,16 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
+import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import 'event_detail_page.dart';
+import 'event_form_page.dart';
+import 'event_ui.dart';
 import 'models.dart';
+import 'reports_page.dart';
 
-/// Modul 2 - Event Management & Location Report (PIC: Michelle Yuyun Margarethy Aritonang).
-/// API daftar event: GET /api/events/.
 class EventsPage extends StatefulWidget {
   const EventsPage({super.key});
 
@@ -18,10 +19,13 @@ class EventsPage extends StatefulWidget {
 }
 
 class _EventsPageState extends State<EventsPage> {
-  static const _requestTimeout = Duration(seconds: 12);
-
+  int _section = 0;
+  final _searchController = TextEditingController();
   List<CleanupEvent> _events = const [];
   String? _error;
+  String _category = '';
+  String _filter = '';
+  String _sort = 'date';
   bool _loading = true;
 
   @override
@@ -30,61 +34,269 @@ class _EventsPageState extends State<EventsPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadEvents());
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadEvents() async {
     if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
     });
-
     try {
-      final payload = await context
-          .read<Session>()
-          .api
-          .get('/api/events/')
-          .timeout(_requestTimeout);
-      final events = CleanupEvent.listFromJson(payload);
-      if (!mounted) return;
-      setState(() => _events = events);
-    } on TimeoutException {
-      if (!mounted) return;
-      setState(() => _error = 'Server terlalu lama merespons. Coba lagi.');
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error.message);
-    } on FormatException {
-      if (!mounted) return;
-      setState(() => _error = 'Data event dari server tidak dapat dibaca.');
-    } on TypeError {
-      if (!mounted) return;
-      setState(() => _error = 'Format data event dari server tidak sesuai.');
-    } catch (_) {
-      if (!mounted) return;
-      setState(
-        () => _error = 'Terjadi kesalahan saat memuat event. Coba lagi.',
+      final query = <String, dynamic>{
+        if (_searchController.text.trim().isNotEmpty)
+          'q': _searchController.text.trim(),
+        if (_category.isNotEmpty) 'category': _category,
+        if (_filter.isNotEmpty) 'filter': _filter,
+        'sort': _sort,
+      };
+      final payload = await context.read<Session>().api.get(
+        '/api/events/',
+        query: query,
       );
+      final events = CleanupEvent.listFromJson(payload);
+      if (mounted) setState(() => _events = events);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } on FormatException {
+      if (mounted) {
+        setState(() => _error = 'Data event dari server tidak sesuai.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Event belum dapat dimuat. Coba lagi.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  Future<void> _openCreate() async {
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const EventFormPage()));
+    if (created == true) _loadEvents();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = context.watch<Session>().isLoggedIn;
+    final headerTitle = switch (_section) {
+      1 => 'Aksimu, dampak nyata',
+      2 => 'Jaga bumi dari sekitar',
+      _ => 'Bersihkan sekitar, mulai bersama',
+    };
+    final headerSubtitle = switch (_section) {
+      1 => 'Pantau kegiatan yang kamu rintis dan ikuti.',
+      2 => 'Tandai lokasi yang butuh perhatian komunitas.',
+      _ => 'Temukan gerakan kecil yang membawa perubahan besar.',
+    };
+    final headerScene =
+        _section == 2 ? PungutScene.report : PungutScene.cleanup;
     return Column(
       children: [
-        const _EventsIntro(),
-        Expanded(child: _content()),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 9),
+          child: Column(
+            children: [
+              PungutHeroCard(
+                title: headerTitle,
+                subtitle: headerSubtitle,
+                scene: headerScene,
+                actionLabel: isLoggedIn && _section != 2 ? 'Buat aksi' : null,
+                onAction: isLoggedIn && _section != 2 ? _openCreate : null,
+              ),
+              const SizedBox(height: 10),
+              PungutSegmentedTabs(
+                labels: const ['Jelajahi', 'Event saya', 'Laporan'],
+                selectedIndex: _section,
+                onSelected: (value) => setState(() => _section = value),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: switch (_section) {
+            1 => const _MyEventsPage(),
+            2 => const ReportsPage(),
+            _ => _explore(isLoggedIn),
+          },
+        ),
       ],
     );
   }
 
-  Widget _content() {
+  Widget _explore(bool isLoggedIn) {
+    return Stack(
+      children: [
+        Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _loadEvents(),
+                    decoration: InputDecoration(
+                      hintText: 'Cari kegiatan atau lokasi',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? IconButton(
+                              tooltip: 'Cari',
+                              onPressed: _loadEvents,
+                              icon: const Icon(Icons.arrow_forward_rounded),
+                            )
+                          : IconButton(
+                              tooltip: 'Hapus pencarian',
+                              onPressed: () {
+                                _searchController.clear();
+                                _loadEvents();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 38,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _FilterChip(
+                          label: 'Semua',
+                          selected: _category.isEmpty,
+                          onTap: () => _setCategory(''),
+                        ),
+                        const SizedBox(width: 7),
+                        _FilterChip(
+                          label: 'Pantai',
+                          selected: _category == 'beach',
+                          onTap: () => _setCategory('beach'),
+                        ),
+                        const SizedBox(width: 7),
+                        _FilterChip(
+                          label: 'Sungai',
+                          selected: _category == 'river',
+                          onTap: () => _setCategory('river'),
+                        ),
+                        const SizedBox(width: 7),
+                        _FilterChip(
+                          label: 'Taman',
+                          selected: _category == 'park',
+                          onTap: () => _setCategory('park'),
+                        ),
+                        const SizedBox(width: 7),
+                        _FilterChip(
+                          label: 'Hutan',
+                          selected: _category == 'forest',
+                          onTap: () => _setCategory('forest'),
+                        ),
+                        const SizedBox(width: 7),
+                        _FilterChip(
+                          label: 'Lainnya',
+                          selected: _category == 'other',
+                          onTap: () => _setCategory('other'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _FilterChip(
+                        label: 'Semua waktu',
+                        selected: _filter.isEmpty,
+                        onTap: () => _setFilter(''),
+                      ),
+                      _FilterChip(
+                        label: 'Minggu ini',
+                        selected: _filter == 'week',
+                        onTap: () => _setFilter('week'),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Urutkan event',
+                        onSelected: (value) {
+                          setState(() => _sort = value);
+                          _loadEvents();
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'date', child: Text('Terdekat')),
+                          PopupMenuItem(
+                            value: 'newest',
+                            child: Text('Terbaru'),
+                          ),
+                        ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: PungutColors.line),
+                          ),
+                          child: SizedBox(
+                            width: 38,
+                            height: 34,
+                            child: Icon(
+                              _sort == 'date'
+                                  ? Icons.swap_vert_rounded
+                                  : Icons.schedule_rounded,
+                              size: 19,
+                              color: PungutColors.deepGreen,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: _eventList()),
+          ],
+        ),
+        if (isLoggedIn)
+          Positioned(
+            right: 18,
+            bottom: 18,
+            child: FloatingActionButton.extended(
+              onPressed: _openCreate,
+              icon: const Icon(Icons.add),
+              label: const Text('Buat event'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _setFilter(String value) {
+    setState(() => _filter = value);
+    _loadEvents();
+  }
+
+  void _setCategory(String value) {
+    setState(() => _category = value);
+    _loadEvents();
+  }
+
+  Widget _eventList() {
     if (_loading && _events.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
-
     if (_error != null && _events.isEmpty) {
-      return _EventsMessage(
+      return _PageMessage(
         icon: Icons.cloud_off_outlined,
         message: _error!,
         action: FilledButton.icon(
@@ -94,233 +306,599 @@ class _EventsPageState extends State<EventsPage> {
         ),
       );
     }
-
     if (_events.isEmpty) {
-      return _EventsMessage(
-        icon: Icons.event_busy_outlined,
-        message: 'Belum ada event clean-up yang tersedia.',
-        action: OutlinedButton.icon(
-          onPressed: _loadEvents,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Muat ulang'),
+      return RefreshIndicator(
+        onRefresh: _loadEvents,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 22),
+            PungutEmptyState(
+              icon: Icons.event_available_outlined,
+              title: 'Belum ada aksi yang cocok',
+              message: 'Belum ada event yang sesuai. Coba ubah filter atau buat aksi baru.',
+              action: OutlinedButton.icon(
+                onPressed: _loadEvents,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Muat ulang'),
+              ),
+            ),
+          ],
         ),
       );
     }
-
     return RefreshIndicator(
       onRefresh: _loadEvents,
       child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
         itemCount: _events.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, index) => _EventCard(event: _events[index]),
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) => _EventCard(
+          event: _events[index],
+          onTap: () async {
+            await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => EventDetailPage(eventId: _events[index].id),
+              ),
+            );
+            _loadEvents();
+          },
+        ),
       ),
     );
   }
 }
 
-class _EventsIntro extends StatelessWidget {
-  const _EventsIntro();
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Event & Laporan',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Temukan aksi clean-up dan lihat informasi dari penyelenggara.',
-            style: TextStyle(color: PungutColors.muted),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      PungutChoiceChip(label: label, selected: selected, onTap: onTap);
 }
 
 class _EventCard extends StatelessWidget {
-  const _EventCard({required this.event});
+  const _EventCard({required this.event, required this.onTap});
 
   final CleanupEvent event;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final category = event.categoryLabel;
-
+    final date = event.eventDate?.toLocal();
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+      elevation: 5,
+      shadowColor: PungutVisual.evergreen.withValues(alpha: .14),
+      color: PungutVisual.ivory,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Icon(Icons.event_outlined, color: PungutColors.green),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    event.title ?? 'Nama event belum tersedia',
+            SizedBox(
+              height: 184,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _CoverImage(
+                    path: event.coverImage,
+                    category: event.category,
+                    height: 184,
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x22000000),
+                          Colors.transparent,
+                          Color(0x77000000),
+                        ],
+                        stops: [0, .48, 1],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 12,
+                    top: 12,
+                    child: PungutBadge(
+                      event.categoryLabel,
+                      icon: Icons.spa_outlined,
+                      color: PungutVisual.evergreen,
+                      background: PungutVisual.ivory.withValues(alpha: .97),
+                    ),
+                  ),
+                  if (date != null)
+                    Positioned(
+                      right: 12,
+                      top: 12,
+                      child: Container(
+                        width: 48,
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .96),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              '${date.day}',
+                              style: const TextStyle(
+                                color: PungutVisual.forest,
+                                fontSize: 18,
+                                height: 1,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _month(date.month).toUpperCase(),
+                              style: const TextStyle(
+                                color: PungutColors.muted,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: .6,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 12,
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_month_outlined,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _eventDate(event.eventDate),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              shadows: [
+                                Shadow(color: Colors.black45, blurRadius: 5),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (event.isJoined)
+                          const PungutBadge(
+                            'Diikuti',
+                            icon: Icons.check_rounded,
+                            color: PungutColors.deepGreen,
+                            background: Colors.white,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.title,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: PungutColors.ink,
+                      color: PungutVisual.forest,
+                      fontFamily: 'serif',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      height: 1.18,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
-            ),
-            if (category != null) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: PungutColors.softGreen,
-                    borderRadius: BorderRadius.circular(20),
+                  const SizedBox(height: 10),
+                  _InfoLine(
+                    Icons.location_on_outlined,
+                    event.locationName.isEmpty
+                        ? 'Lokasi belum dicantumkan'
+                        : event.locationName,
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    child: Text(
-                      category,
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.groups_2_outlined,
+                        size: 17,
+                        color: PungutVisual.leaf,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          '${event.participantCount} dari ${event.quota} peserta · ${event.organizerDisplayName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: PungutVisual.muted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      PungutBadge(
+                        event.lifecycleStatusLabel,
+                        color: PungutVisual.evergreen,
+                        background: PungutVisual.mint,
+                      ),
+                    ],
+                  ),
+                  if (event.description.isNotEmpty) ...[
+                    const SizedBox(height: 9),
+                    Text(
+                      event.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: PungutColors.deepGreen,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        color: PungutVisual.muted,
+                        height: 1.4,
+                        fontSize: 13,
                       ),
                     ),
+                  ],
+                  const SizedBox(height: 13),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            minHeight: 6,
+                            value: event.quota <= 0
+                                ? 0
+                                : (event.participantCount / event.quota).clamp(
+                                    0.0,
+                                    1.0,
+                                  ),
+                            backgroundColor: PungutVisual.mint,
+                            color: PungutVisual.leaf,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        height: 39,
+                        child: FilledButton.icon(
+                          onPressed: onTap,
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 16,
+                          ),
+                          label: const Text('Lihat detail'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: PungutVisual.evergreen,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
+                            shape: const StadiumBorder(),
+                            textStyle: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
               ),
-            ],
-            const SizedBox(height: 12),
-            _EventInfo(
-              icon: Icons.calendar_month_outlined,
-              text: _formatDate(event.eventDate),
             ),
-            const SizedBox(height: 7),
-            _EventInfo(
-              icon: Icons.location_on_outlined,
-              text: event.locationName ?? 'Lokasi belum dicantumkan',
-            ),
-            if (event.organizer != null) ...[
-              const SizedBox(height: 7),
-              _EventInfo(
-                icon: Icons.person_outline,
-                text: 'Penyelenggara: ${event.organizer}',
-              ),
-            ],
-            if (event.quota != null) ...[
-              const SizedBox(height: 7),
-              _EventInfo(
-                icon: Icons.groups_outlined,
-                text: 'Kuota ${event.quota} volunteer',
-              ),
-            ],
-            if (event.lifecycleStatusLabel != null) ...[
-              const SizedBox(height: 7),
-              _EventInfo(
-                icon: Icons.info_outline,
-                text: event.lifecycleStatusLabel!,
-              ),
-            ],
-            if (event.description != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                event.description!,
-                style: const TextStyle(color: PungutColors.muted, height: 1.4),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
           ],
         ),
       ),
     );
   }
+}
 
-  static String _formatDate(DateTime? value) {
-    if (value == null) return 'Jadwal belum ditentukan';
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    final date = value.toLocal();
-    final hour = date.hour.toString().padLeft(2, '0');
-    final minute = date.minute.toString().padLeft(2, '0');
-    return '${date.day} ${months[date.month - 1]} ${date.year} · $hour:$minute';
+class _CoverImage extends StatelessWidget {
+  const _CoverImage({
+    required this.path,
+    required this.category,
+    this.height = 190,
+  });
+
+  final String? path;
+  final String category;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = path == null ? null : AppConfig.absoluteUrl(path!);
+    return PungutCoverVisual(
+      imageUrl: url,
+      category: category,
+      height: height,
+    );
   }
 }
 
-class _EventInfo extends StatelessWidget {
-  const _EventInfo({required this.icon, required this.text});
+class _InfoLine extends StatelessWidget {
+  const _InfoLine(this.icon, this.text);
 
   final IconData icon;
   final String text;
 
   @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 17, color: PungutColors.muted),
+      const SizedBox(width: 7),
+      Expanded(child: Text(text, style: const TextStyle(height: 1.3))),
+    ],
+  );
+}
+
+class _MyEventsPage extends StatefulWidget {
+  const _MyEventsPage();
+
+  @override
+  State<_MyEventsPage> createState() => _MyEventsPageState();
+}
+
+class _MyEventsPageState extends State<_MyEventsPage> {
+  List<CleanupEvent> _events = const [];
+  String? _error;
+  bool _loading = true;
+  String _scope = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final payload = await context.read<Session>().api.get(
+        '/api/events/mine/',
+        query: {if (_scope.isNotEmpty) 'scope': _scope},
+      );
+      if (mounted) setState(() => _events = CleanupEvent.listFromJson(payload));
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Event kamu belum dapat dimuat.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    if (!context.watch<Session>().isLoggedIn) {
+      return const _PageMessage(
+        icon: Icons.lock_outline,
+        message: 'Login untuk melihat event yang kamu buat dan ikuti.',
+      );
+    }
+    return Column(
       children: [
-        Icon(icon, size: 18, color: PungutColors.muted),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 1, 16, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 10, left: 2),
+                child: Text(
+                  'Ruang aksimu',
+                  style: TextStyle(
+                    color: PungutColors.ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              PungutSegmentedTabs(
+                labels: const ['Semua', 'Dibuat', 'Diikuti'],
+                selectedIndex: _scope.isEmpty
+                    ? 0
+                    : _scope == 'created'
+                    ? 1
+                    : 2,
+                onSelected: (index) => _selectScope(
+                  index == 1
+                      ? 'created'
+                      : index == 2
+                      ? 'joined'
+                      : '',
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: _list()),
       ],
+    );
+  }
+
+  void _selectScope(String scope) {
+    setState(() => _scope = scope);
+    _load();
+  }
+
+  Widget _list() {
+    if (_loading && _events.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null && _events.isEmpty) {
+      return _PageMessage(
+        icon: Icons.cloud_off_outlined,
+        message: _error!,
+        action: TextButton.icon(
+          onPressed: _load,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Coba lagi'),
+        ),
+      );
+    }
+    if (_events.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 22),
+            PungutEmptyState(
+              icon: Icons.event_note_outlined,
+              title: 'Perjalanan aksimu dimulai di sini',
+              message: _scope == 'created'
+                  ? 'Event yang kamu buat akan muncul di sini.'
+                  : _scope == 'joined'
+                  ? 'Event yang kamu ikuti akan muncul di sini.'
+                  : 'Event yang kamu buat atau ikuti akan tampil di sini.',
+            ),
+          ],
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: _events.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, index) => _EventCard(
+          event: _events[index],
+          onTap: () async {
+            await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => EventDetailPage(eventId: _events[index].id),
+              ),
+            );
+            _load();
+          },
+        ),
+      ),
     );
   }
 }
 
-class _EventsMessage extends StatelessWidget {
-  const _EventsMessage({
-    required this.icon,
-    required this.message,
-    this.action,
-  });
+class _PageMessage extends StatelessWidget {
+  const _PageMessage({required this.icon, required this.message, this.action});
 
   final IconData icon;
   final String message;
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final compact =
+          constraints.maxHeight.isFinite && constraints.maxHeight < 180;
+      final content = Padding(
+        padding: EdgeInsets.all(compact ? 8 : 22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: PungutColors.muted),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            if (action != null) ...[const SizedBox(height: 16), action!],
+            Container(
+              width: compact ? 42 : 62,
+              height: compact ? 42 : 62,
+              decoration: const BoxDecoration(
+                color: PungutColors.softGreen,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: compact ? 23 : 31,
+                color: PungutColors.green,
+              ),
+            ),
+            SizedBox(height: compact ? 6 : 13),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: PungutColors.ink,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (action != null) ...[
+              SizedBox(height: compact ? 4 : 12),
+              action!,
+            ],
           ],
         ),
-      ),
-    );
-  }
+      );
+      final panel = Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: PungutColors.line),
+        ),
+        child: content,
+      );
+      return compact
+          ? SingleChildScrollView(child: panel)
+          : Center(child: panel);
+    },
+  );
 }
+
+String _eventDate(DateTime? value) {
+  if (value == null) return 'Jadwal belum ditentukan';
+  final date = value.toLocal();
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  final time =
+      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  return '${date.day} ${months[date.month - 1]} ${date.year} · $time WIB';
+}
+
+String _month(int month) => const [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+][month - 1];

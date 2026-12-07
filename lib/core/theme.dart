@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 /// Warna diambil dari static/style.css situs web PUNGUT supaya tampilan selaras.
 class PungutColors {
-  static const ink = Color(0xFF183B32);
-  static const green = Color(0xFF2F7756);
-  static const deepGreen = Color(0xFF295345);
-  static const softGreen = Color(0xFFEAF1EC);
-  static const background = Color(0xFFF7F8F6);
-  static const line = Color(0xFFDCE4DC);
-  static const muted = Color(0xFF697770);
+  static const ink = Color(0xFF1C2A21);
+  static const green = Color(0xFF344C3D); // Evergreen
+  static const deepGreen = Color(0xFF344C3D);
+  static const moss = Color(0xFF738A6E);
+  static const sage = Color(0xFF8EA58C);
+  static const mint = Color(0xFFBFCFBB);
+  static const softGreen = Color(0xFFE7EEE6);
+  static const background = Color(0xFFF3F6F3); // Sage Hint
+  static const line = Color(0xFFDDE6DC);
+  static const muted = Color(0xFF69776D);
   static const orange = Color(0xFFD65B3B);
 }
 
@@ -17,7 +20,7 @@ ThemeData buildPungutTheme() {
     seedColor: PungutColors.green,
     primary: PungutColors.green,
     secondary: PungutColors.orange,
-    surface: PungutColors.background,
+    surface: Colors.white,
     onSurface: PungutColors.ink,
     outlineVariant: PungutColors.line,
   );
@@ -52,14 +55,42 @@ ThemeData buildPungutTheme() {
       color: Colors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderRadius: BorderRadius.all(Radius.circular(20)),
         side: BorderSide(color: PungutColors.line),
       ),
     ),
     inputDecorationTheme: const InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        borderSide: BorderSide(color: PungutColors.line),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        borderSide: BorderSide(color: PungutColors.line),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        borderSide: BorderSide(color: PungutColors.green, width: 1.5),
+      ),
+      labelStyle: TextStyle(color: PungutColors.muted),
+      hintStyle: TextStyle(color: PungutColors.muted, fontSize: 14),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        side: const BorderSide(color: PungutColors.line),
+      ),
     ),
   );
 }
