@@ -16,12 +16,21 @@ Session fakeSession() {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (body['password'] != 'benar') {
         return http.Response(
-            jsonEncode({'non_field_errors': ['Username atau password salah.']}), 400);
+          jsonEncode({
+            'non_field_errors': ['Username atau password salah.'],
+          }),
+          400,
+        );
       }
       return http.Response(
         jsonEncode({
           'token': 'abc123',
-          'user': {'id': 1, 'username': 'budi', 'display_name': 'Budi', 'is_admin': false},
+          'user': {
+            'id': 1,
+            'username': 'budi',
+            'display_name': 'Budi',
+            'is_admin': false,
+          },
         }),
         200,
       );
@@ -29,7 +38,9 @@ Session fakeSession() {
     if (request.url.path == '/api/auth/logout/') return http.Response('', 204);
     return http.Response(jsonEncode({'detail': 'Not found.'}), 404);
   });
-  return Session(api: ApiClient(tokenProvider: () => null, client: client));
+  return Session(
+    api: ApiClient(tokenProvider: () => null, client: client),
+  );
 }
 
 void main() {
@@ -61,20 +72,35 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Username'), 'budi');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'salah');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Username'),
+      'budi',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'salah',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
     expect(find.text('Username atau password salah.'), findsOneWidget);
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'benar');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'benar',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
 
     expect(find.text('Budi'), findsOneWidget);
-    expect(find.byTooltip('Notifikasi'), findsOneWidget);
+    expect(find.byTooltip('Pengaturan'), findsOneWidget);
 
-    await tester.tap(find.text('Keluar'));
+    await tester.tap(find.byTooltip('Pengaturan'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar dari akun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Kamu belum masuk'), findsOneWidget);
   });

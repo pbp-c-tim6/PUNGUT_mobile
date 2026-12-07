@@ -1,0 +1,408 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/session.dart';
+import '../../../core/theme.dart';
+import 'account_navigation_bar.dart';
+import 'edit_profile_page.dart';
+
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key, this.onNavigate});
+
+  final ValueChanged<int>? onNavigate;
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  bool _activityVisible = true;
+  bool _notificationsEnabled = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<Session>().user;
+    final name = user?.displayName ?? 'Profil PUNGUT';
+    final username = user == null
+        ? 'Masuk untuk mengelola akun'
+        : '@${user.username} · Komunitas PUNGUT';
+    final initial = name.trim().isEmpty
+        ? 'P'
+        : name.trim().characters.first.toUpperCase();
+
+    return Scaffold(
+      appBar: AppBar(
+        leadingWidth: 68,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 16, top: 8, bottom: 8),
+          child: IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            tooltip: 'Kembali',
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFE9E9E6)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
+            ),
+            icon: const Icon(Icons.chevron_left, color: PungutColors.ink),
+          ),
+        ),
+        title: const Text('Pengaturan'),
+      ),
+      bottomNavigationBar: AccountNavigationBar(
+        onDestinationSelected: _navigateToTab,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+        children: [
+          const Text(
+            'Kelola akunmu',
+            style: TextStyle(
+              color: PungutColors.ink,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Atur profil, keamanan, dan notifikasi kamu.',
+            style: TextStyle(color: PungutColors.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE9E9E6)),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: const Color(0xFFE6EFE4),
+                  child: CircleAvatar(
+                    radius: 26,
+                    backgroundColor: const Color(0xFF91CEBB),
+                    child: Text(
+                      initial,
+                      style: const TextStyle(
+                        color: PungutColors.ink,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: const TextStyle(
+                          color: PungutColors.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        username,
+                        style: const TextStyle(
+                          color: PungutColors.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'AKUN & PREFERENSI',
+            style: TextStyle(
+              color: PungutColors.muted,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE9E9E6)),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Column(
+              children: [
+                _SettingsRow(
+                  icon: Icons.person_outline,
+                  title: 'Profil Publik',
+                  subtitle: 'Nama, foto, dan bio kamu',
+                  onTap: user == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => EditProfilePage(
+                              user: user,
+                              onNavigate: widget.onNavigate,
+                            ),
+                          ),
+                        ),
+                ),
+                const _SettingsDivider(),
+                _SettingsRow(
+                  icon: Icons.settings,
+                  title: 'Akun',
+                  subtitle: 'Informasi akun dan kata sandi',
+                  onTap: () => _showAccountDetails(context, user),
+                ),
+                const _SettingsDivider(),
+                _SettingsRow(
+                  icon: Icons.lock_outline,
+                  title: 'Privasi',
+                  subtitle: 'Kelola siapa yang melihat aktivitasmu',
+                  onTap: () => _showPreferenceDialog(
+                    context,
+                    title: 'Privasi',
+                    label: 'Tampilkan aktivitas di profil publik',
+                    value: _activityVisible,
+                    onChanged: (value) =>
+                        setState(() => _activityVisible = value),
+                  ),
+                ),
+                const _SettingsDivider(),
+                _SettingsRow(
+                  icon: Icons.notifications_none,
+                  title: 'Notifikasi',
+                  subtitle: 'Pilih pembaruan yang kamu terima',
+                  onTap: () => _showPreferenceDialog(
+                    context,
+                    title: 'Notifikasi',
+                    label: 'Terima notifikasi aktivitas',
+                    value: _notificationsEnabled,
+                    onChanged: (value) =>
+                        setState(() => _notificationsEnabled = value),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE6EFE4),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kamu yang pegang kendali',
+                  style: TextStyle(
+                    color: PungutColors.deepGreen,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Sesuaikan privasi dan notifikasi agar tetap nyaman terhubung dengan komunitas.',
+                  style: TextStyle(
+                    color: PungutColors.deepGreen,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (user != null) ...[
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: _confirmLogout,
+              icon: const Icon(Icons.logout),
+              label: const Text('Keluar dari akun'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                foregroundColor: PungutColors.deepGreen,
+                side: const BorderSide(color: PungutColors.line),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _navigateToTab(int index) {
+    final onNavigate = widget.onNavigate;
+    if (onNavigate == null) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    onNavigate(index);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  Future<void> _showAccountDetails(
+    BuildContext context,
+    CurrentUser? user,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Akun'),
+        content: Text(
+          user == null
+              ? 'Masuk untuk melihat informasi akun.'
+              : 'Username: @${user.username}\n'
+                    'Perubahan kata sandi belum tersedia di aplikasi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showPreferenceDialog(
+    BuildContext context, {
+    required String title,
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(title),
+          content: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(label),
+            value: value,
+            onChanged: (newValue) {
+              onChanged(newValue);
+              setDialogState(() => value = newValue);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Selesai'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmLogout() async {
+    final shouldLogout = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text('Kamu perlu masuk kembali untuk melihat profil.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldLogout != true || !mounted) return;
+    await context.read<Session>().logout();
+    if (mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE6EFE4),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: PungutColors.green, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: PungutColors.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: PungutColors.muted,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: PungutColors.ink),
+        ],
+      ),
+    ),
+  );
+}
+
+class _SettingsDivider extends StatelessWidget {
+  const _SettingsDivider();
+
+  @override
+  Widget build(BuildContext context) => const Divider(
+    height: 1,
+    thickness: 1,
+    indent: 68,
+    color: Color(0xFFE9E9E6),
+  );
+}
