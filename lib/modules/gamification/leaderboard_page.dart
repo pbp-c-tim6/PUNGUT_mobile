@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import 'admin_dashboard_page.dart';
 import 'dashboard_page.dart';
 import 'models.dart';
 
@@ -82,6 +83,15 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                   .push(MaterialPageRoute(builder: (_) => const DashboardPage())),
               icon: const Icon(Icons.insights_outlined),
               label: const Text('Dashboard Saya'),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (context.select<Session, bool>((s) => s.isAdmin)) ...[
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const AdminDashboardPage())),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              label: const Text('Dashboard Admin'),
             ),
             const SizedBox(height: 12),
           ],
