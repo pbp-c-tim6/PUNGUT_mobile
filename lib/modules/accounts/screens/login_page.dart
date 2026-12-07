@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api_client.dart';
-import '../../core/session.dart';
+import '../../../core/api_client.dart';
+import '../../../core/session.dart';
 import 'register_page.dart';
 
 /// Modul 1 - Login (PIC: Faaiz Abdallah Dhewanto).

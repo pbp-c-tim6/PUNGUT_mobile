@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/session.dart';
-import '../modules/accounts/profile_page.dart';
+import '../modules/accounts/screens/profile_page.dart';
 import '../modules/activity/feed_page.dart';
 import '../modules/events/events_page.dart';
 import '../modules/gamification/leaderboard_page.dart';
@@ -28,13 +28,30 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  static const _tabs = [
-    _Tab('Feed', 'PUNGUT', Icons.dynamic_feed_outlined, Icons.dynamic_feed, FeedPage()),
+  List<_Tab> get _tabs => [
+    _Tab(
+      'Feed',
+      'PUNGUT',
+      Icons.dynamic_feed_outlined,
+      Icons.dynamic_feed,
+      FeedPage(),
+    ),
     _Tab('Event', 'Event', Icons.event_outlined, Icons.event, EventsPage()),
     _Tab('Peta', 'Peta', Icons.map_outlined, Icons.map, MapsPage()),
-    _Tab('Peringkat', 'Peringkat', Icons.emoji_events_outlined, Icons.emoji_events,
-        LeaderboardPage()),
-    _Tab('Profil', 'Profil', Icons.person_outline, Icons.person, ProfilePage()),
+    _Tab(
+      'Peringkat',
+      'Peringkat',
+      Icons.emoji_events_outlined,
+      Icons.emoji_events,
+      LeaderboardPage(),
+    ),
+    _Tab(
+      'Profil',
+      'Profil',
+      Icons.person_outline,
+      Icons.person,
+      ProfilePage(onNavigate: (index) => setState(() => _index = index)),
+    ),
   ];
 
   int _index = 0;
@@ -45,18 +62,23 @@ class _MainShellState extends State<MainShell> {
     final tab = _tabs[_index];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tab.title),
-        actions: [
-          if (loggedIn)
-            IconButton(
-              tooltip: 'Notifikasi',
-              icon: const Icon(Icons.notifications_outlined),
-              onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const NotificationsPage())),
+      appBar: _index == 4
+          ? null
+          : AppBar(
+              title: Text(tab.title),
+              actions: [
+                if (loggedIn)
+                  IconButton(
+                    tooltip: 'Notifikasi',
+                    icon: const Icon(Icons.notifications_outlined),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationsPage(),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
       // IndexedStack menjaga posisi scroll & data tiap tab saat berpindah tab.
       body: IndexedStack(
         index: _index,

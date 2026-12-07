@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api_client.dart';
-import '../../core/session.dart';
-import '../../core/theme.dart';
+import '../../../core/api_client.dart';
+import '../../../core/session.dart';
+import '../../../core/theme.dart';
 
 /// Modul 1 - Registrasi akun.
 class RegisterPage extends StatefulWidget {
