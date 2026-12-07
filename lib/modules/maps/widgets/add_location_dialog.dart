@@ -8,10 +8,12 @@ import '../../../core/theme.dart';
 class AddLocationDialog extends StatefulWidget {
   const AddLocationDialog({
     super.key,
+    this.initialName,
     this.initialLatitude,
     this.initialLongitude,
   });
 
+  final String? initialName;
   final double? initialLatitude;
   final double? initialLongitude;
 
@@ -32,7 +34,7 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
+    _nameController = TextEditingController(text: widget.initialName ?? '');
     _descController = TextEditingController();
     _latController = TextEditingController(
       text: widget.initialLatitude != null
@@ -131,7 +133,10 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                         color: PungutColors.softGreen,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.add_location_alt, color: PungutColors.green),
+                      child: const Icon(
+                        Icons.add_location_alt,
+                        color: PungutColors.green,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
@@ -162,12 +167,19 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.error_outline, size: 18, color: Colors.red.shade700),
+                        Icon(
+                          Icons.error_outline,
+                          size: 18,
+                          color: Colors.red.shade700,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _errorMessage!,
-                            style: TextStyle(fontSize: 12, color: Colors.red.shade800),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.red.shade800,
+                            ),
                           ),
                         ),
                       ],
@@ -176,17 +188,23 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                   const SizedBox(height: 12),
                 ],
 
-                // Nama Lokasi
                 const Text(
                   'Nama Lokasi *',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: PungutColors.ink),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: PungutColors.ink,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 TextFormField(
                   controller: _nameController,
                   decoration: const InputDecoration(
                     hintText: 'Contoh: Taman Kota Tebet Eco Park',
-                    hintStyle: TextStyle(fontSize: 13, color: PungutColors.muted),
+                    hintStyle: TextStyle(
+                      fontSize: 13,
+                      color: PungutColors.muted,
+                    ),
                   ),
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) {
@@ -197,10 +215,13 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                 ),
                 const SizedBox(height: 12),
 
-                // Deskripsi
                 const Text(
                   'Deskripsi',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: PungutColors.ink),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: PungutColors.ink,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 TextFormField(
@@ -208,12 +229,14 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                   maxLines: 2,
                   decoration: const InputDecoration(
                     hintText: 'Catatan kondisi atau akses lokasi...',
-                    hintStyle: TextStyle(fontSize: 13, color: PungutColors.muted),
+                    hintStyle: TextStyle(
+                      fontSize: 13,
+                      color: PungutColors.muted,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
 
-                // Latitude & Longitude
                 Row(
                   children: [
                     Expanded(
@@ -222,20 +245,34 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                         children: [
                           const Text(
                             'Latitude *',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: PungutColors.ink),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: PungutColors.ink,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _latController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                              signed: true,
+                            ),
                             decoration: const InputDecoration(
                               hintText: '-6.2088',
-                              hintStyle: TextStyle(fontSize: 13, color: PungutColors.muted),
+                              hintStyle: TextStyle(
+                                fontSize: 13,
+                                color: PungutColors.muted,
+                              ),
                             ),
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty) return 'Wajib diisi';
+                              if (val == null || val.trim().isEmpty) {
+                                return 'Wajib diisi';
+                              }
                               final n = double.tryParse(val.trim());
-                              if (n == null || n < -90 || n > 90) return 'Tidak valid (-90..90)';
+                              if (n == null || n < -90 || n > 90) {
+                                return 'Tidak valid (-90..90)';
+                              }
                               return null;
                             },
                           ),
@@ -249,20 +286,34 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                         children: [
                           const Text(
                             'Longitude *',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: PungutColors.ink),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: PungutColors.ink,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _lngController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                              signed: true,
+                            ),
                             decoration: const InputDecoration(
                               hintText: '106.8456',
-                              hintStyle: TextStyle(fontSize: 13, color: PungutColors.muted),
+                              hintStyle: TextStyle(
+                                fontSize: 13,
+                                color: PungutColors.muted,
+                              ),
                             ),
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty) return 'Wajib diisi';
+                              if (val == null || val.trim().isEmpty) {
+                                return 'Wajib diisi';
+                              }
                               final n = double.tryParse(val.trim());
-                              if (n == null || n < -180 || n > 180) return 'Tidak valid (-180..180)';
+                              if (n == null || n < -180 || n > 180) {
+                                return 'Tidak valid (-180..180)';
+                              }
                               return null;
                             },
                           ),
@@ -273,7 +324,6 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                 ),
                 const SizedBox(height: 20),
 
-                // Submit button
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
@@ -282,15 +332,23 @@ class _AddLocationDialogState extends State<AddLocationDialog> {
                       backgroundColor: PungutColors.green,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                     child: _isSubmitting
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
-                        : const Text('Simpan Lokasi', style: TextStyle(fontWeight: FontWeight.w700)),
+                        : const Text(
+                            'Simpan Lokasi',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
                   ),
                 ),
               ],

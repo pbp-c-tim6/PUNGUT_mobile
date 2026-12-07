@@ -20,6 +20,59 @@ enum MapPointType {
   }
 }
 
+enum MapTileLayerStyle {
+  osmStandard(
+    'OpenStreetMap (Resmi)',
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  ),
+  esriStreets(
+    'Esri Street Map (Modern)',
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+  ),
+  osmHot(
+    'Humanitarian OSM (Kontras)',
+    'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+  );
+
+  const MapTileLayerStyle(this.label, this.urlTemplate);
+
+  final String label;
+  final String urlTemplate;
+}
+
+class EventActivityItem {
+  const EventActivityItem({
+    required this.id,
+    required this.user,
+    required this.title,
+    required this.durationMinutes,
+    required this.description,
+    required this.date,
+    required this.verificationStatus,
+  });
+
+  final int id;
+  final String user;
+  final String title;
+  final int durationMinutes;
+  final String description;
+  final String date;
+  final String verificationStatus;
+
+  factory EventActivityItem.fromJson(Map<String, dynamic> json) {
+    return EventActivityItem(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      user: json['user']?.toString() ?? 'Relawan',
+      title: json['title']?.toString() ?? 'Aktivitas Clean-Up',
+      durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 0,
+      description: json['description']?.toString() ?? '',
+      date: json['date']?.toString() ?? '',
+      verificationStatus:
+          json['verification_status']?.toString() ?? 'Tercatat',
+    );
+  }
+}
+
 class MapPoint {
   const MapPoint({
     required this.id,
@@ -39,6 +92,9 @@ class MapPoint {
     this.creator,
     this.quota,
     this.locationName,
+    this.eventDate,
+    this.lifecycleStatusDisplay,
+    this.activityCount,
   });
 
   final int id;
@@ -58,6 +114,9 @@ class MapPoint {
   final String? creator;
   final int? quota;
   final String? locationName;
+  final String? eventDate;
+  final String? lifecycleStatusDisplay;
+  final int? activityCount;
 
   LatLng get coordinate => LatLng(latitude, longitude);
 
@@ -92,9 +151,10 @@ class MapPoint {
   String get effectiveStatus {
     switch (type) {
       case MapPointType.event:
-        return 'Kegiatan Aktif';
+        return lifecycleStatusDisplay ?? 'Kegiatan Aktif';
       case MapPointType.report:
-        return cleanupStatusDisplay ?? (isCleaned ? 'Selesai Bersih' : 'Belum Dibersihkan');
+        return cleanupStatusDisplay ??
+            (isCleaned ? 'Selesai Bersih' : 'Belum Dibersihkan');
       case MapPointType.location:
         return 'Titik Lokasi';
     }
@@ -142,6 +202,9 @@ class MapPoint {
       creator: json['creator']?.toString(),
       locationName: json['location_name']?.toString(),
       photoUrl: json['cover_image']?.toString(),
+      eventDate: json['event_date']?.toString(),
+      lifecycleStatusDisplay: json['lifecycle_status_display']?.toString(),
+      activityCount: (json['activity_count'] as num?)?.toInt(),
     );
   }
 

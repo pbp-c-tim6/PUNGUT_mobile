@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
@@ -31,12 +33,28 @@ class _MapsPageState extends State<MapsPage> {
   String _searchQuery = '';
   MapPointType? _selectedType;
   String? _selectedCleanupStatus; // 'cleaned', 'uncleaned'
-  String? _selectedCategory; // 'plastic', 'organic', 'beach', etc.
+  String? _selectedCategory; // 'beach', 'river', 'park', 'plastic', etc.
 
-  // Selected custom tapped coordinate
+  // Map layer & area highlight
+  MapTileLayerStyle _tileStyle = MapTileLayerStyle.osmStandard;
+  LatLng? _highlightedAreaCenter;
+  bool _isGeocodingSearch = false;
+
+  // Selected custom tapped coordinate + reverse geocoded name
   LatLng? _tappedCoordinate;
+  String? _tappedAddressName;
+  bool _isReverseGeocoding = false;
 
   static const LatLng _defaultCenter = LatLng(-6.2088, 106.8456); // Jakarta
+
+  static const List<MapEntry<String, String>> _categoryOptions = [
+    MapEntry('beach', 'Pantai'),
+    MapEntry('river', 'Sungai'),
+    MapEntry('park', 'Taman'),
+    MapEntry('forest', 'Hutan'),
+    MapEntry('plastic', 'Plastik'),
+    MapEntry('organic', 'Organik'),
+  ];
 
   @override
   void initState() {
@@ -124,7 +142,6 @@ class _MapsPageState extends State<MapsPage> {
           _isLoading = false;
         });
 
-        // Center map to points if available
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _fitAllMarkers();
         });
@@ -148,7 +165,6 @@ class _MapsPageState extends State<MapsPage> {
 
   List<MapPoint> get _filteredPoints {
     return _allPoints.where((p) {
-      // Search text filter
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase();
         final matchTitle = p.title.toLowerCase().contains(q);
@@ -158,12 +174,10 @@ class _MapsPageState extends State<MapsPage> {
         if (!matchTitle && !matchDesc && !matchLoc && !matchCat) return false;
       }
 
-      // Type filter
       if (_selectedType != null && p.type != _selectedType) {
         return false;
       }
 
-      // Cleanup status filter (only relevant for reports)
       if (_selectedCleanupStatus != null) {
         if (p.type == MapPointType.report) {
           final isCleaned = p.isCleaned;
@@ -174,7 +188,6 @@ class _MapsPageState extends State<MapsPage> {
         }
       }
 
-      // Category filter
       if (_selectedCategory != null) {
         final cat = p.category?.toLowerCase() ?? '';
         if (!cat.contains(_selectedCategory!.toLowerCase())) return false;
@@ -183,6 +196,19 @@ class _MapsPageState extends State<MapsPage> {
       return true;
     }).toList();
   }
+
+  int get _eventCount =>
+      _allPoints.where((p) => p.type == MapPointType.event).length;
+
+  int get _reportCount =>
+      _allPoints.where((p) => p.type == MapPointType.report).length;
+
+  int get _cleanedCount => _allPoints
+      .where((p) => p.type == MapPointType.report && p.isCleaned)
+      .length;
+
+  int get _savedLocationCount =>
+      _allPoints.where((p) => p.type == MapPointType.location).length;
 
   void _fitAllMarkers() {
     final pts = _filteredPoints;
@@ -208,9 +234,130 @@ class _MapsPageState extends State<MapsPage> {
     _mapController.move(LatLng(centerLat, centerLng), 12);
   }
 
+  Future<void> _searchAreaNominatim(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _highlightedAreaCenter = null;
+      });
+      _fitAllMarkers();
+      return;
+    }
+
+    setState(() {
+      _isGeocodingSearch = true;
+    });
+
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/search?format=json&q=${Uri.encodeQueryComponent(trimmed)}&countrycodes=id&limit=1',
+      );
+      final response = await http
+          .get(uri, headers: {'User-Agent': 'PungutMobile/1.0'})
+          .timeout(const Duration(seconds: 8));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is List && decoded.isNotEmpty) {
+          final place = decoded.first as Map<String, dynamic>;
+          final lat = double.tryParse(place['lat']?.toString() ?? '');
+          final lon = double.tryParse(place['lon']?.toString() ?? '');
+          if (lat != null && lon != null) {
+            final target = LatLng(lat, lon);
+            setState(() {
+              _highlightedAreaCenter = target;
+            });
+            _mapController.move(target, 14);
+
+            final displayName = place['display_name']?.toString() ?? trimmed;
+            final shortName = displayName.split(',').take(2).join(', ').trim();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('📍 Berfokus ke daerah: $shortName'),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+            return;
+          }
+        }
+      }
+
+      if (_filteredPoints.isNotEmpty) {
+        _fitAllMarkers();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Daerah atau titik "$trimmed" tidak ditemukan.')),
+        );
+      }
+    } catch (_) {
+      if (mounted && _filteredPoints.isNotEmpty) {
+        _fitAllMarkers();
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isGeocodingSearch = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _reverseGeocode(LatLng point) async {
+    setState(() {
+      _isReverseGeocoding = true;
+      _tappedAddressName = 'Mendeteksi nama lokasi...';
+    });
+
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse?format=json&lat=${point.latitude}&lon=${point.longitude}',
+      );
+      final response = await http
+          .get(uri, headers: {'User-Agent': 'PungutMobile/1.0'})
+          .timeout(const Duration(seconds: 8));
+
+      if (!mounted) return;
+      if (_tappedCoordinate != point) return;
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data is Map<String, dynamic> && data['display_name'] != null) {
+          final shortName = data['display_name']
+              .toString()
+              .split(',')
+              .take(3)
+              .join(', ')
+              .trim();
+          setState(() {
+            _tappedAddressName = shortName;
+            _isReverseGeocoding = false;
+          });
+          return;
+        }
+      }
+
+      setState(() {
+        _tappedAddressName =
+            'Titik Koordinat (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
+        _isReverseGeocoding = false;
+      });
+    } catch (_) {
+      if (mounted && _tappedCoordinate == point) {
+        setState(() {
+          _tappedAddressName =
+              'Titik Koordinat (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
+          _isReverseGeocoding = false;
+        });
+      }
+    }
+  }
+
   void _onMarkerTapped(MapPoint point) {
     setState(() {
       _tappedCoordinate = null;
+      _tappedAddressName = null;
     });
     _mapController.move(point.coordinate, math.max(13.5, 14.0));
 
@@ -232,12 +379,23 @@ class _MapsPageState extends State<MapsPage> {
     setState(() {
       _tappedCoordinate = point;
     });
+    _reverseGeocode(point);
   }
 
-  Future<void> _openAddLocationDialog({double? initialLat, double? initialLng}) async {
+  Future<void> _openAddLocationDialog({
+    String? initialName,
+    double? initialLat,
+    double? initialLng,
+  }) async {
+    final resolvedName = initialName ??
+        (_tappedCoordinate != null && !_isReverseGeocoding
+            ? _tappedAddressName
+            : null);
+
     final result = await showDialog<bool>(
       context: context,
       builder: (_) => AddLocationDialog(
+        initialName: resolvedName,
         initialLatitude: initialLat ?? _tappedCoordinate?.latitude,
         initialLongitude: initialLng ?? _tappedCoordinate?.longitude,
       ),
@@ -246,6 +404,7 @@ class _MapsPageState extends State<MapsPage> {
     if (result == true) {
       setState(() {
         _tappedCoordinate = null;
+        _tappedAddressName = null;
       });
       _fetchPoints();
       if (mounted) {
@@ -267,7 +426,65 @@ class _MapsPageState extends State<MapsPage> {
       _selectedCleanupStatus = null;
       _selectedCategory = null;
       _tappedCoordinate = null;
+      _tappedAddressName = null;
+      _highlightedAreaCenter = null;
     });
+    _fitAllMarkers();
+  }
+
+  void _showLayerPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pilih Tampilan Peta',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: PungutColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                for (final style in MapTileLayerStyle.values)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      _tileStyle == style
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      color: PungutColors.green,
+                    ),
+                    title: Text(
+                      style.label,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _tileStyle = style;
+                      });
+                      Navigator.of(ctx).pop();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -287,12 +504,42 @@ class _MapsPageState extends State<MapsPage> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate: _tileStyle.urlTemplate,
                 userAgentPackageName: 'com.pungut.pungut',
               ),
+
+              // Area Highlight Circle (from Nominatim Search)
+              if (_highlightedAreaCenter != null)
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: _highlightedAreaCenter!,
+                      radius: 1200,
+                      useRadiusInMeter: true,
+                      color: const Color(0xFF89CDBC).withValues(alpha: 0.22),
+                      borderColor: PungutColors.deepGreen,
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
+
+              // Tapped Coordinate Radius Circle
+              if (_tappedCoordinate != null)
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: _tappedCoordinate!,
+                      radius: 55,
+                      useRadiusInMeter: true,
+                      color: const Color(0xFFA78BFA).withValues(alpha: 0.3),
+                      borderColor: const Color(0xFF7C3AED),
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
+
               MarkerLayer(
                 markers: [
-                  // Tapped Coordinate Indicator Pin
                   if (_tappedCoordinate != null)
                     Marker(
                       point: _tappedCoordinate!,
@@ -315,7 +562,6 @@ class _MapsPageState extends State<MapsPage> {
                       ),
                     ),
 
-                  // Point Markers
                   for (final pt in filtered)
                     Marker(
                       point: pt.coordinate,
@@ -327,7 +573,10 @@ class _MapsPageState extends State<MapsPage> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
-                            border: Border.all(color: pt.markerColor, width: 2.5),
+                            border: Border.all(
+                              color: pt.markerColor,
+                              width: 2.5,
+                            ),
                             boxShadow: [
                               BoxShadow(
                                 color: pt.markerColor.withValues(alpha: 0.35),
@@ -349,20 +598,59 @@ class _MapsPageState extends State<MapsPage> {
             ],
           ),
 
-          // 2. Top Header & Search/Filter Controls
+          // 2. Top Header, Impact Bar, & Search/Filter Controls
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Impact Summary Bar
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: PungutColors.deepGreen,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black12, blurRadius: 4),
+                      ],
+                    ),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _ImpactStat(label: 'Event', value: '$_eventCount'),
+                          const SizedBox(width: 14),
+                          _ImpactStat(label: 'Laporan', value: '$_reportCount'),
+                          const SizedBox(width: 14),
+                          _ImpactStat(label: 'Bersih', value: '$_cleanedCount'),
+                          const SizedBox(width: 14),
+                          _ImpactStat(
+                            label: 'Tersimpan',
+                            value: '$_savedLocationCount',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+
                   // Search Bar Card
                   Card(
                     elevation: 3,
                     shadowColor: Colors.black26,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 2,
+                      ),
                       child: Row(
                         children: [
                           const Icon(Icons.search, color: PungutColors.green),
@@ -370,22 +658,38 @@ class _MapsPageState extends State<MapsPage> {
                           Expanded(
                             child: TextField(
                               controller: _searchController,
+                              textInputAction: TextInputAction.search,
                               decoration: const InputDecoration(
-                                hintText: 'Cari event, laporan, lokasi...',
+                                hintText: 'Cari daerah, event, atau lokasi...',
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 isDense: true,
                                 fillColor: Colors.transparent,
-                                contentPadding: EdgeInsets.symmetric(vertical: 10),
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
                               ),
                               onChanged: (val) {
                                 setState(() {
                                   _searchQuery = val.trim();
                                 });
                               },
+                              onSubmitted: _searchAreaNominatim,
                             ),
                           ),
+                          if (_isGeocodingSearch)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 6),
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: PungutColors.green,
+                                ),
+                              ),
+                            ),
                           if (_searchQuery.isNotEmpty)
                             IconButton(
                               icon: const Icon(Icons.close, size: 18),
@@ -393,6 +697,7 @@ class _MapsPageState extends State<MapsPage> {
                                 _searchController.clear();
                                 setState(() {
                                   _searchQuery = '';
+                                  _highlightedAreaCenter = null;
                                 });
                               },
                             ),
@@ -403,7 +708,10 @@ class _MapsPageState extends State<MapsPage> {
                             margin: const EdgeInsets.symmetric(horizontal: 4),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.refresh_rounded, color: PungutColors.green),
+                            icon: const Icon(
+                              Icons.refresh_rounded,
+                              color: PungutColors.green,
+                            ),
                             tooltip: 'Muat Ulang',
                             onPressed: _fetchPoints,
                           ),
@@ -413,27 +721,35 @@ class _MapsPageState extends State<MapsPage> {
                   ),
                   const SizedBox(height: 6),
 
-                  // Horizontal Filter Chips
+                  // Horizontal Filter Chips (Type, Status, Category)
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        // Tipe Filters
                         FilterChip(
                           label: const Text('Semua'),
-                          selected: _selectedType == null && _selectedCleanupStatus == null && _selectedCategory == null,
+                          selected:
+                              _selectedType == null &&
+                              _selectedCleanupStatus == null &&
+                              _selectedCategory == null,
                           onSelected: (_) => _resetFilters(),
                           backgroundColor: Colors.white,
                           selectedColor: PungutColors.softGreen,
                           labelStyle: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: _selectedType == null ? PungutColors.green : PungutColors.ink,
+                            color: _selectedType == null
+                                ? PungutColors.green
+                                : PungutColors.ink,
                           ),
                         ),
                         const SizedBox(width: 6),
                         FilterChip(
-                          avatar: const Icon(Icons.eco, size: 14, color: PungutColors.green),
+                          avatar: const Icon(
+                            Icons.eco,
+                            size: 14,
+                            color: PungutColors.green,
+                          ),
                           label: const Text('Event Clean-Up'),
                           selected: _selectedType == MapPointType.event,
                           onSelected: (sel) {
@@ -448,7 +764,11 @@ class _MapsPageState extends State<MapsPage> {
                         ),
                         const SizedBox(width: 6),
                         FilterChip(
-                          avatar: const Icon(Icons.delete_outline, size: 14, color: PungutColors.orange),
+                          avatar: const Icon(
+                            Icons.delete_outline,
+                            size: 14,
+                            color: PungutColors.orange,
+                          ),
                           label: const Text('Laporan Sampah'),
                           selected: _selectedType == MapPointType.report,
                           onSelected: (sel) {
@@ -462,12 +782,17 @@ class _MapsPageState extends State<MapsPage> {
                         ),
                         const SizedBox(width: 6),
                         FilterChip(
-                          avatar: const Icon(Icons.location_on, size: 14, color: Color(0xFF7C3AED)),
+                          avatar: const Icon(
+                            Icons.location_on,
+                            size: 14,
+                            color: Color(0xFF7C3AED),
+                          ),
                           label: const Text('Lokasi Tersimpan'),
                           selected: _selectedType == MapPointType.location,
                           onSelected: (sel) {
                             setState(() {
-                              _selectedType = sel ? MapPointType.location : null;
+                              _selectedType =
+                                  sel ? MapPointType.location : null;
                               _selectedCleanupStatus = null;
                             });
                           },
@@ -476,8 +801,6 @@ class _MapsPageState extends State<MapsPage> {
                           labelStyle: const TextStyle(fontSize: 12),
                         ),
                         const SizedBox(width: 6),
-
-                        // Status Filters
                         FilterChip(
                           label: const Text('Belum Bersih'),
                           selected: _selectedCleanupStatus == 'uncleaned',
@@ -505,6 +828,21 @@ class _MapsPageState extends State<MapsPage> {
                           selectedColor: Colors.blue.shade100,
                           labelStyle: const TextStyle(fontSize: 12),
                         ),
+                        for (final cat in _categoryOptions) ...[
+                          const SizedBox(width: 6),
+                          FilterChip(
+                            label: Text(cat.value),
+                            selected: _selectedCategory == cat.key,
+                            onSelected: (sel) {
+                              setState(() {
+                                _selectedCategory = sel ? cat.key : null;
+                              });
+                            },
+                            backgroundColor: Colors.white,
+                            selectedColor: PungutColors.softGreen,
+                            labelStyle: const TextStyle(fontSize: 12),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -517,14 +855,19 @@ class _MapsPageState extends State<MapsPage> {
           if (_tappedCoordinate != null)
             Positioned(
               bottom: 90,
-              left: 20,
-              right: 20,
+              left: 16,
+              right: 16,
               child: Card(
                 elevation: 4,
                 color: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   child: Row(
                     children: [
                       const Icon(Icons.pin_drop, color: Colors.deepPurple),
@@ -534,30 +877,48 @@ class _MapsPageState extends State<MapsPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
-                              'Titik Koordinat Dipilih',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                            Text(
+                              _tappedAddressName ?? 'Titik Koordinat Dipilih',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             Text(
                               '${_tappedCoordinate!.latitude.toStringAsFixed(5)}, ${_tappedCoordinate!.longitude.toStringAsFixed(5)}',
-                              style: const TextStyle(fontSize: 11, color: PungutColors.muted),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: PungutColors.muted,
+                              ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 6),
                       ElevatedButton(
                         onPressed: () => _openAddLocationDialog(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PungutColors.green,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                           visualDensity: VisualDensity.compact,
                         ),
-                        child: const Text('Simpan Lokasi', style: TextStyle(fontSize: 12)),
+                        child: const Text(
+                          'Simpan',
+                          style: TextStyle(fontSize: 12),
+                        ),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close, size: 16),
-                        onPressed: () => setState(() => _tappedCoordinate = null),
+                        onPressed: () => setState(() {
+                          _tappedCoordinate = null;
+                          _tappedAddressName = null;
+                        }),
                       ),
                     ],
                   ),
@@ -565,13 +926,23 @@ class _MapsPageState extends State<MapsPage> {
               ),
             ),
 
-          // 4. Floating Action Controls (Fit view & Add location)
+          // 4. Floating Action Controls (Layer Switcher, Fit view & Add location)
           Positioned(
             right: 16,
             bottom: 24,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                FloatingActionButton.small(
+                  heroTag: 'map_layers',
+                  onPressed: _showLayerPicker,
+                  backgroundColor: Colors.white,
+                  foregroundColor: PungutColors.ink,
+                  tooltip: 'Ganti Tampilan Peta',
+                  child: const Icon(Icons.layers_outlined),
+                ),
+                const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'fit_bounds',
                   onPressed: _fitAllMarkers,
@@ -587,7 +958,10 @@ class _MapsPageState extends State<MapsPage> {
                   backgroundColor: PungutColors.green,
                   foregroundColor: Colors.white,
                   icon: const Icon(Icons.add_location_alt_rounded),
-                  label: const Text('Tambah Lokasi', style: TextStyle(fontWeight: FontWeight.w700)),
+                  label: const Text(
+                    'Tambah Lokasi',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
@@ -596,16 +970,21 @@ class _MapsPageState extends State<MapsPage> {
           // 5. Loading Indicator Overlay
           if (_isLoading)
             Positioned(
-              top: 140,
+              top: 175,
               left: 0,
               right: 0,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6)],
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black12, blurRadius: 6),
+                    ],
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -613,10 +992,19 @@ class _MapsPageState extends State<MapsPage> {
                       SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: PungutColors.green),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: PungutColors.green,
+                        ),
                       ),
                       SizedBox(width: 10),
-                      Text('Memuat titik peta...', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(
+                        'Memuat titik peta...',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -626,13 +1014,15 @@ class _MapsPageState extends State<MapsPage> {
           // 6. Error Banner
           if (_errorMessage != null)
             Positioned(
-              top: 140,
+              top: 175,
               left: 20,
               right: 20,
               child: Card(
                 color: Colors.red.shade50,
                 elevation: 3,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(
@@ -642,12 +1032,18 @@ class _MapsPageState extends State<MapsPage> {
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: TextStyle(fontSize: 12, color: Colors.red.shade800),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.red.shade800,
+                          ),
                         ),
                       ),
                       TextButton(
                         onPressed: _fetchPoints,
-                        child: const Text('Coba Lagi', style: TextStyle(fontWeight: FontWeight.w700)),
+                        child: const Text(
+                          'Coba Lagi',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ],
                   ),
@@ -658,28 +1054,40 @@ class _MapsPageState extends State<MapsPage> {
           // 7. Empty State Banner
           if (!_isLoading && _errorMessage == null && filtered.isEmpty)
             Positioned(
-              top: 140,
+              top: 175,
               left: 24,
               right: 24,
               child: Card(
                 elevation: 3,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.location_off_outlined, size: 36, color: PungutColors.muted),
+                      const Icon(
+                        Icons.location_off_outlined,
+                        size: 36,
+                        color: PungutColors.muted,
+                      ),
                       const SizedBox(height: 8),
                       const Text(
                         'Tidak Ada Titik yang Sesuai',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       const Text(
                         'Coba ubah kata kunci pencarian atau reset filter peta.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: PungutColors.muted),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: PungutColors.muted,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton(
@@ -697,6 +1105,38 @@ class _MapsPageState extends State<MapsPage> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _ImpactStat extends StatelessWidget {
+  const _ImpactStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$label: ',
+          style: const TextStyle(
+            fontSize: 11,
+            color: Color(0xFFC1D1C2),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

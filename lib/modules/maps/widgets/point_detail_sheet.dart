@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config.dart';
+import '../../../core/session.dart';
 import '../../../core/theme.dart';
 import '../models.dart';
 
-class PointDetailSheet extends StatelessWidget {
+class PointDetailSheet extends StatefulWidget {
   const PointDetailSheet({
     super.key,
     required this.point,
@@ -16,9 +18,65 @@ class PointDetailSheet extends StatelessWidget {
   final MapPoint point;
   final VoidCallback? onAddLocationNearby;
 
-  Future<void> _openGoogleMaps(BuildContext context) async {
+  @override
+  State<PointDetailSheet> createState() => _PointDetailSheetState();
+}
+
+class _PointDetailSheetState extends State<PointDetailSheet> {
+  List<EventActivityItem> _activities = [];
+  bool _loadingActivities = false;
+  String? _activitiesError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.point.type == MapPointType.event) {
+      _fetchEventActivities();
+    }
+  }
+
+  Future<void> _fetchEventActivities() async {
+    setState(() {
+      _loadingActivities = true;
+      _activitiesError = null;
+    });
+
+    try {
+      final api = context.read<Session>().api;
+      final res = await api.get('/maps/events/${widget.point.id}/activities/');
+      if (!mounted) return;
+
+      if (res is Map<String, dynamic> && res['activities'] is List) {
+        final items = (res['activities'] as List)
+            .whereType<Map<String, dynamic>>()
+            .map(EventActivityItem.fromJson)
+            .toList();
+        setState(() {
+          _activities = items;
+          _loadingActivities = false;
+        });
+      } else {
+        setState(() {
+          _loadingActivities = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _activitiesError = 'Gagal memuat riwayat aktivitas relawan.';
+          _loadingActivities = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _openGoogleMaps(BuildContext context, {bool directions = false}) async {
+    final lat = widget.point.latitude;
+    final lng = widget.point.longitude;
     final uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}',
+      directions
+          ? 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng'
+          : 'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
     );
 
     try {
@@ -41,7 +99,8 @@ class PointDetailSheet extends StatelessWidget {
   }
 
   void _copyCoordinates(BuildContext context) {
-    final text = '${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+    final text =
+        '${widget.point.latitude.toStringAsFixed(6)}, ${widget.point.longitude.toStringAsFixed(6)}';
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -51,8 +110,214 @@ class PointDetailSheet extends StatelessWidget {
     );
   }
 
+  Widget _buildPointEstimatesBox() {
+    final isEvent = widget.point.type == MapPointType.event;
+    final isReport = widget.point.type == MapPointType.report;
+    if (!isEvent && !isReport) return const SizedBox.shrink();
+
+    final bgColor = isEvent ? const Color(0xFFF2F7F3) : const Color(0xFFFFF8E8);
+    final borderColor = isEvent ? PungutColors.line : const Color(0xFFEEE6C9);
+    final titleColor = isEvent ? PungutColors.deepGreen : const Color(0xFF8A621C);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isEvent
+                ? '🏆 Estimasi Reward Gamifikasi'
+                : '🏆 Estimasi Reward Laporan',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: titleColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isEvent ? 'Ikut kegiatan ini' : 'Submit laporan titik kotor',
+                style: const TextStyle(fontSize: 12, color: PungutColors.ink),
+              ),
+              Text(
+                isEvent ? '+50 pts' : '+20 pts',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isEvent ? 'Submit log aktivitas' : 'Inisiasi aksi event di sini',
+                style: const TextStyle(fontSize: 12, color: PungutColors.ink),
+              ),
+              Text(
+                isEvent ? '+30 pts' : '+50 pts',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActivitiesSection() {
+    if (widget.point.type != MapPointType.event) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 14),
+        Text(
+          '📋 Aktivitas Relawan Terkini (${_activities.length})',
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: PungutColors.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (_loadingActivities)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: PungutColors.green,
+                ),
+              ),
+            ),
+          )
+        else if (_activitiesError != null)
+          Text(
+            _activitiesError!,
+            style: TextStyle(fontSize: 12, color: Colors.red.shade700),
+          )
+        else if (_activities.isEmpty)
+          const Text(
+            'Belum ada aktivitas yang dicatat untuk event ini.',
+            style: TextStyle(fontSize: 12, color: PungutColors.muted),
+          )
+        else
+          Column(
+            children: _activities.map((a) {
+              final initial = a.user.isNotEmpty ? a.user[0].toUpperCase() : 'U';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: PungutColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: PungutColors.line),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor: PungutColors.softGreen,
+                      child: Text(
+                        initial,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: PungutColors.green,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  a.user,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: PungutColors.ink,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: PungutColors.softGreen,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  a.verificationStatus,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: PungutColors.green,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            a.title,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: PungutColors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${a.date} · ⏱️ ${a.durationMinutes} menit',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: PungutColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final point = widget.point;
     final photo = point.photoUrl;
 
     return Container(
@@ -61,6 +326,9 @@ class PointDetailSheet extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -80,7 +348,6 @@ class PointDetailSheet extends StatelessWidget {
                 ),
               ),
 
-              // Header Badge & Type
               Row(
                 children: [
                   Container(
@@ -88,7 +355,9 @@ class PointDetailSheet extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: point.markerColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: point.markerColor.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: point.markerColor.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -115,7 +384,6 @@ class PointDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 8),
 
-              // Title
               Text(
                 point.title,
                 style: const TextStyle(
@@ -126,17 +394,23 @@ class PointDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 10),
 
-              // Chips: Status, Category, Urgency
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 children: [
                   Chip(
-                    avatar: Icon(Icons.info_outline, size: 14, color: point.markerColor),
+                    avatar: Icon(
+                      Icons.info_outline,
+                      size: 14,
+                      color: point.markerColor,
+                    ),
                     label: Text(point.effectiveStatus),
                     backgroundColor: PungutColors.softGreen,
                     side: BorderSide.none,
-                    labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    labelStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                     visualDensity: VisualDensity.compact,
                   ),
                   if (point.category != null)
@@ -144,12 +418,17 @@ class PointDetailSheet extends StatelessWidget {
                       label: Text('Kategori: ${point.effectiveCategory}'),
                       backgroundColor: PungutColors.background,
                       side: const BorderSide(color: PungutColors.line),
-                      labelStyle: const TextStyle(fontSize: 12, color: PungutColors.ink),
+                      labelStyle: const TextStyle(
+                        fontSize: 12,
+                        color: PungutColors.ink,
+                      ),
                       visualDensity: VisualDensity.compact,
                     ),
                   if (point.urgency != null)
                     Chip(
-                      label: Text('Urgensi: ${point.urgencyDisplay ?? point.urgency}'),
+                      label: Text(
+                        'Urgensi: ${point.urgencyDisplay ?? point.urgency}',
+                      ),
                       backgroundColor: (point.urgency == 'high')
                           ? Colors.red.shade50
                           : Colors.amber.shade50,
@@ -180,7 +459,6 @@ class PointDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              // Image preview if available
               if (photo != null && photo.isNotEmpty) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
@@ -189,13 +467,13 @@ class PointDetailSheet extends StatelessWidget {
                     height: 160,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
                   ),
                 ),
                 const SizedBox(height: 12),
               ],
 
-              // Description
               if (point.description.isNotEmpty) ...[
                 Text(
                   point.description,
@@ -208,7 +486,6 @@ class PointDetailSheet extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
 
-              // Location coordinate card
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
@@ -218,16 +495,27 @@ class PointDetailSheet extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.location_on_outlined, size: 18, color: PungutColors.muted),
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 18,
+                      color: PungutColors.muted,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Koordinat: ${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}',
-                        style: const TextStyle(fontSize: 12, color: PungutColors.ink),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: PungutColors.ink,
+                        ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.copy, size: 16, color: PungutColors.green),
+                      icon: const Icon(
+                        Icons.copy,
+                        size: 16,
+                        color: PungutColors.green,
+                      ),
                       tooltip: 'Salin Koordinat',
                       onPressed: () => _copyCoordinates(context),
                       visualDensity: VisualDensity.compact,
@@ -235,16 +523,36 @@ class PointDetailSheet extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+
+              _buildPointEstimatesBox(),
+              _buildActivitiesSection(),
               const SizedBox(height: 18),
 
-              // Actions
               Row(
                 children: [
                   Expanded(
-                    child: ElevatedButton.icon(
+                    child: OutlinedButton.icon(
                       onPressed: () => _openGoogleMaps(context),
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: const Text('Buka Peta'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: PungutColors.green,
+                        side: const BorderSide(color: PungutColors.green),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () =>
+                          _openGoogleMaps(context, directions: true),
                       icon: const Icon(Icons.directions_outlined, size: 18),
-                      label: const Text('Buka di Google Maps'),
+                      label: const Text('Rute Arah'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: PungutColors.green,
                         foregroundColor: Colors.white,
@@ -255,27 +563,25 @@ class PointDetailSheet extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (onAddLocationNearby != null) ...[
-                    const SizedBox(width: 10),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        onAddLocationNearby!();
-                      },
-                      icon: const Icon(Icons.add_location_alt_outlined, size: 18),
-                      label: const Text('Tambah Titik'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: PungutColors.green,
-                        side: const BorderSide(color: PungutColors.green),
-                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
+              if (widget.onAddLocationNearby != null) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onAddLocationNearby!();
+                    },
+                    icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                    label: const Text('Simpan Titik Lokasi Baru di Dekat Sini'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: PungutColors.deepGreen,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
