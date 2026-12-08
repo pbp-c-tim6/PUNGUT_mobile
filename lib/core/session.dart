@@ -104,7 +104,7 @@ class Session extends ChangeNotifier {
     String? displayName,
   }) async {
     final data = await api.post(
-      '/api/auth/register/',
+      '/api/accounts/register/',
       body: {
         'username': username,
         'password': password,

@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
+import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/pungut_logo.dart';
+import '../accounts/screens/login_page.dart';
+import 'activity_detail_page.dart';
+import 'create_activity_page.dart';
 import 'models.dart';
 
 enum _ActivitySort {
@@ -27,14 +32,24 @@ enum _DateRangeFilter {
   final String label;
 }
 
+enum _ScopeFilter {
+  all('Semua Aktivitas'),
+  following('Mengikuti');
+
+  const _ScopeFilter(this.label);
+  final String label;
+}
+
 class _FeedFilter {
   const _FeedFilter({
+    this.scope = _ScopeFilter.all,
     this.sort = _ActivitySort.newest,
     this.dateRange = _DateRangeFilter.all,
     this.onlyWithPhoto = false,
     this.minOneLike = false,
   });
 
+  final _ScopeFilter scope;
   final _ActivitySort sort;
   final _DateRangeFilter dateRange;
   final bool onlyWithPhoto;
@@ -42,6 +57,7 @@ class _FeedFilter {
 
   int get activeFilterCount {
     var count = 0;
+    if (scope != _ScopeFilter.all) count++;
     if (dateRange != _DateRangeFilter.all) count++;
     if (onlyWithPhoto) count++;
     if (minOneLike) count++;
@@ -109,7 +125,10 @@ class FeedPage extends StatefulWidget {
 
 class _FeedPageState extends State<FeedPage> {
   Future<List<ActivityItem>>? _future;
+  List<ActivityItem>? _items;
   _FeedFilter _filter = const _FeedFilter();
+  int _tabIndex = 0; // 0 = Home, 1 = Likes
+  final Set<int> _likingIds = {};
 
   @override
   void didChangeDependencies() {
@@ -119,21 +138,31 @@ class _FeedPageState extends State<FeedPage> {
 
   Future<List<ActivityItem>> _fetchActivities() async {
     final api = context.read<Session>().api;
-    final data = await api.get('/api/activity/') as List<dynamic>;
-    return [
+    final query = _filter.scope == _ScopeFilter.following
+        ? {'scope': 'following'}
+        : null;
+    final data = await api.get('/api/activity/', query: query) as List<dynamic>;
+    final list = [
       for (final item in data)
         ActivityItem.fromJson(item as Map<String, dynamic>),
     ];
+    if (mounted) {
+      _items = list;
+    }
+    return list;
   }
 
   Future<void> _refresh() async {
     setState(() {
+      _items = null;
       _future = _fetchActivities();
     });
     await _future;
   }
 
   Future<void> _openFilterSheet() async {
+    final isLoggedIn = context.read<Session>().isLoggedIn;
+    final previousScope = _filter.scope;
     final result = await showModalBottomSheet<_FeedFilter>(
       context: context,
       isScrollControlled: true,
@@ -141,10 +170,83 @@ class _FeedPageState extends State<FeedPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _FilterBottomSheet(initial: _filter),
+      builder: (_) => _FilterBottomSheet(
+        initial: _filter,
+        isLoggedIn: isLoggedIn,
+      ),
     );
     if (result != null && mounted) {
       setState(() => _filter = result);
+      if (result.scope != previousScope) {
+        await _refresh();
+      }
+    }
+  }
+
+  Future<void> _openCreateActivity() async {
+    final session = context.read<Session>();
+    if (!session.isLoggedIn) {
+      final loggedIn = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+      if (loggedIn != true || !mounted) return;
+    }
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const CreateActivityPage()),
+    );
+    if (created == true && mounted) {
+      await _refresh();
+    }
+  }
+
+  Future<void> _openDetail(ActivityItem item) async {
+    final result = await Navigator.of(context).push<Object?>(
+      MaterialPageRoute(builder: (_) => ActivityDetailPage(initialItem: item)),
+    );
+    if (!mounted || _items == null) return;
+    if (result == 'deleted') {
+      setState(() {
+        _items = _items!.where((a) => a.id != item.id).toList();
+      });
+    } else if (result is ActivityItem) {
+      setState(() {
+        _items = [
+          for (final a in _items!) a.id == result.id ? result : a,
+        ];
+      });
+    }
+  }
+
+  Future<void> _toggleLike(ActivityItem item) async {
+    final session = context.read<Session>();
+    if (!session.isLoggedIn) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+      return;
+    }
+    if (_likingIds.contains(item.id)) return;
+    setState(() => _likingIds.add(item.id));
+    try {
+      final res = await session.api.post('/api/activity/${item.id}/like/')
+          as Map<String, dynamic>;
+      if (!mounted || _items == null) return;
+      final updated = item.copyWith(
+        isLiked: res['liked'] as bool? ?? !item.isLiked,
+        likeCount: res['total_likes'] as int? ?? item.likeCount,
+      );
+      setState(() {
+        _items = [
+          for (final a in _items!) a.id == updated.id ? updated : a,
+        ];
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _likingIds.remove(item.id));
     }
   }
 
@@ -153,6 +255,14 @@ class _FeedPageState extends State<FeedPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Catat Aktivitas',
+        onPressed: _openCreateActivity,
+        backgroundColor: PungutColors.deepGreen,
+        foregroundColor: Colors.white,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add),
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -175,15 +285,20 @@ class _FeedPageState extends State<FeedPage> {
               ],
             ),
           ),
+          _FeedTopTabs(
+            selectedIndex: _tabIndex,
+            onSelect: (index) => setState(() => _tabIndex = index),
+          ),
           Expanded(
             child: FutureBuilder<List<ActivityItem>>(
               future: _future,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    _items == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                if (snapshot.hasError) {
+                if (snapshot.hasError && _items == null) {
                   final error = snapshot.error;
                   final message = error is ApiException
                       ? error.message
@@ -208,7 +323,7 @@ class _FeedPageState extends State<FeedPage> {
                   );
                 }
 
-                final rawActivities = snapshot.data ?? const [];
+                final rawActivities = _items ?? snapshot.data ?? const [];
                 if (rawActivities.isEmpty) {
                   return Center(
                     child: Padding(
@@ -240,7 +355,10 @@ class _FeedPageState extends State<FeedPage> {
                   );
                 }
 
-                final activities = _filter.apply(rawActivities);
+                final baseActivities = _tabIndex == 1
+                    ? rawActivities.where((a) => a.isLiked).toList()
+                    : rawActivities;
+                final activities = _filter.apply(baseActivities);
 
                 return ScrollConfiguration(
                   behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
@@ -252,7 +370,7 @@ class _FeedPageState extends State<FeedPage> {
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: ClampingScrollPhysics(),
                       ),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
                       itemCount: activities.isEmpty ? 2 : activities.length + 2,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
@@ -265,13 +383,38 @@ class _FeedPageState extends State<FeedPage> {
                         }
                         if (activities.isEmpty) {
                           return _FilteredEmptyState(
-                            onReset: () => setState(() => _filter = const _FeedFilter()),
+                            message: _tabIndex == 1 && !_filter.isModified
+                                ? 'Belum ada aktivitas yang kamu sukai.'
+                                : 'Tidak ada aktivitas yang cocok dengan filter.',
+                            showReset: _filter.isModified,
+                            onReset: () async {
+                              final needRefresh = _filter.scope != _ScopeFilter.all;
+                              setState(() => _filter = const _FeedFilter());
+                              if (needRefresh) await _refresh();
+                            },
                           );
                         }
                         if (index == activities.length + 1) {
                           return const _FeedEndFooter();
                         }
-                        return _ActivityCard(item: activities[index - 1]);
+                        final item = activities[index - 1];
+                        return _ActivityCard(
+                          item: item,
+                          onTap: () => _openDetail(item),
+                          onToggleLike: () => _toggleLike(item),
+                          onShare: () async {
+                            final url = AppConfig.absoluteUrl('/activity/${item.id}/');
+                            await Clipboard.setData(
+                              ClipboardData(text: '${item.title} - $url'),
+                            );
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Tautan aktivitas disalin ke clipboard!'),
+                              ),
+                            );
+                          },
+                        );
                       },
                     ),
                   ),
@@ -280,6 +423,97 @@ class _FeedPageState extends State<FeedPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FeedTopTabs extends StatelessWidget {
+  const _FeedTopTabs({
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: PungutColors.line),
+          bottom: BorderSide(color: PungutColors.line),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _FeedTabItem(
+              icon: selectedIndex == 0 ? Icons.home : Icons.home_outlined,
+              label: 'Home',
+              selected: selectedIndex == 0,
+              onTap: () => onSelect(0),
+            ),
+          ),
+          Expanded(
+            child: _FeedTabItem(
+              icon: selectedIndex == 1 ? Icons.thumb_up : Icons.thumb_up_outlined,
+              label: 'Likes',
+              selected: selectedIndex == 1,
+              onTap: () => onSelect(1),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedTabItem extends StatelessWidget {
+  const _FeedTabItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? PungutColors.ink : PungutColors.muted;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? PungutColors.deepGreen : Colors.transparent,
+              width: 2.5,
+            ),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -358,15 +592,20 @@ class _FeedSubHeader extends StatelessWidget {
 }
 
 class _FilterBottomSheet extends StatefulWidget {
-  const _FilterBottomSheet({required this.initial});
+  const _FilterBottomSheet({
+    required this.initial,
+    required this.isLoggedIn,
+  });
 
   final _FeedFilter initial;
+  final bool isLoggedIn;
 
   @override
   State<_FilterBottomSheet> createState() => _FilterBottomSheetState();
 }
 
 class _FilterBottomSheetState extends State<_FilterBottomSheet> {
+  late _ScopeFilter _scope = widget.initial.scope;
   late _ActivitySort _sort = widget.initial.sort;
   late _DateRangeFilter _dateRange = widget.initial.dateRange;
   late bool _onlyWithPhoto = widget.initial.onlyWithPhoto;
@@ -374,6 +613,7 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
 
   void _reset() {
     setState(() {
+      _scope = _ScopeFilter.all;
       _sort = _ActivitySort.newest;
       _dateRange = _DateRangeFilter.all;
       _onlyWithPhoto = false;
@@ -412,132 +652,158 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: PungutColors.line,
-                  borderRadius: BorderRadius.circular(999),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: PungutColors.line,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Filter & Eksplorasi',
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Rentang Waktu Post',
-              style: text.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: PungutColors.ink,
+              const SizedBox(height: 16),
+              Text(
+                'Filter & Eksplorasi',
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final range in _DateRangeFilter.values)
-                  _buildChip(
-                    label: range.label,
-                    selected: _dateRange == range,
-                    onTap: () => setState(() => _dateRange = range),
+              if (widget.isLoggedIn) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Jangkauan Komunitas',
+                  style: text.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: PungutColors.ink,
                   ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Urutkan Berdasarkan',
-              style: text.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: PungutColors.ink,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final sort in _ActivitySort.values)
-                  _buildChip(
-                    label: sort.label,
-                    selected: _sort == sort,
-                    onTap: () => setState(() => _sort = sort),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Opsi Tambahan',
-              style: text.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: PungutColors.ink,
-              ),
-            ),
-            CheckboxListTile(
-              value: _onlyWithPhoto,
-              onChanged: (v) => setState(() => _onlyWithPhoto = v ?? false),
-              title: const Text('Hanya yang memiliki foto', style: TextStyle(fontSize: 14)),
-              activeColor: PungutColors.deepGreen,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              dense: true,
-            ),
-            CheckboxListTile(
-              value: _minOneLike,
-              onChanged: (v) => setState(() => _minOneLike = v ?? false),
-              title: const Text('Minimal memiliki 1 suka', style: TextStyle(fontSize: 14)),
-              activeColor: PungutColors.deepGreen,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              dense: true,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                OutlinedButton(
-                  onPressed: _reset,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: PungutColors.ink,
-                    side: const BorderSide(color: PungutColors.line),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text('Reset'),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).pop(
-                      _FeedFilter(
-                        sort: _sort,
-                        dateRange: _dateRange,
-                        onlyWithPhoto: _onlyWithPhoto,
-                        minOneLike: _minOneLike,
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final scope in _ScopeFilter.values)
+                      _buildChip(
+                        label: scope.label,
+                        selected: _scope == scope,
+                        onTap: () => setState(() => _scope = scope),
                       ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              Text(
+                'Rentang Waktu Post',
+                style: text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: PungutColors.ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final range in _DateRangeFilter.values)
+                    _buildChip(
+                      label: range.label,
+                      selected: _dateRange == range,
+                      onTap: () => setState(() => _dateRange = range),
                     ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: PungutColors.deepGreen,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Urutkan Berdasarkan',
+                style: text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: PungutColors.ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final sort in _ActivitySort.values)
+                    _buildChip(
+                      label: sort.label,
+                      selected: _sort == sort,
+                      onTap: () => setState(() => _sort = sort),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Opsi Tambahan',
+                style: text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: PungutColors.ink,
+                ),
+              ),
+              CheckboxListTile(
+                value: _onlyWithPhoto,
+                onChanged: (v) => setState(() => _onlyWithPhoto = v ?? false),
+                title: const Text('Hanya yang memiliki foto', style: TextStyle(fontSize: 14)),
+                activeColor: PungutColors.deepGreen,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+              ),
+              CheckboxListTile(
+                value: _minOneLike,
+                onChanged: (v) => setState(() => _minOneLike = v ?? false),
+                title: const Text('Minimal memiliki 1 suka', style: TextStyle(fontSize: 14)),
+                activeColor: PungutColors.deepGreen,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  OutlinedButton(
+                    onPressed: _reset,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: PungutColors.ink,
+                      side: const BorderSide(color: PungutColors.line),
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Terapkan Filter'),
+                    child: const Text('Reset'),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(context).pop(
+                        _FeedFilter(
+                          scope: _scope,
+                          sort: _sort,
+                          dateRange: _dateRange,
+                          onlyWithPhoto: _onlyWithPhoto,
+                          minOneLike: _minOneLike,
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: PungutColors.deepGreen,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text('Terapkan Filter'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -545,8 +811,14 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
 }
 
 class _FilteredEmptyState extends StatelessWidget {
-  const _FilteredEmptyState({required this.onReset});
+  const _FilteredEmptyState({
+    required this.message,
+    required this.showReset,
+    required this.onReset,
+  });
 
+  final String message;
+  final bool showReset;
   final VoidCallback onReset;
 
   @override
@@ -557,16 +829,18 @@ class _FilteredEmptyState extends StatelessWidget {
         children: [
           const Icon(Icons.filter_alt_off_outlined, size: 48, color: PungutColors.muted),
           const SizedBox(height: 12),
-          const Text(
-            'Tidak ada aktivitas yang cocok dengan filter.',
+          Text(
+            message,
             textAlign: TextAlign.center,
-            style: TextStyle(fontWeight: FontWeight.w600, color: PungutColors.ink),
+            style: const TextStyle(fontWeight: FontWeight.w600, color: PungutColors.ink),
           ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: onReset,
-            child: const Text('Reset Filter'),
-          ),
+          if (showReset) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: onReset,
+              child: const Text('Reset Filter'),
+            ),
+          ],
         ],
       ),
     );
@@ -598,9 +872,17 @@ class _FeedEndFooter extends StatelessWidget {
 }
 
 class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({required this.item});
+  const _ActivityCard({
+    required this.item,
+    required this.onTap,
+    required this.onToggleLike,
+    required this.onShare,
+  });
 
   final ActivityItem item;
+  final VoidCallback onTap;
+  final VoidCallback onToggleLike;
+  final VoidCallback onShare;
 
   String _relativeTime(DateTime date) {
     final diff = DateTime.now().difference(date);
@@ -623,182 +905,236 @@ class _ActivityCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: PungutColors.line),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header Penulis
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: const Color(0xFFA7DEC9),
-                  backgroundImage: item.authorAvatarUrl != null
-                      ? NetworkImage(item.authorAvatarUrl!)
-                      : null,
-                  child: item.authorAvatarUrl == null
-                      ? Text(
-                          item.authorInitials,
-                          style: const TextStyle(
-                            color: PungutColors.ink,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.authorName,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: PungutColors.ink,
-                        ),
-                      ),
-                      Text(
-                        '@${item.authorUsername} · ${_relativeTime(item.createdAt)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: PungutColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (item.wasteCollected > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: PungutColors.deepGreen,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${item.wasteCollected} kg',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            // Foto Aktivitas (jika ada)
-            if (item.photoUrl != null) ...[
-              Stack(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header Penulis
+              Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      item.photoUrl!,
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: const Color(0xFFA7DEC9),
+                    backgroundImage: item.authorAvatarUrl != null
+                        ? NetworkImage(item.authorAvatarUrl!)
+                        : null,
+                    child: item.authorAvatarUrl == null
+                        ? Text(
+                            item.authorInitials,
+                            style: const TextStyle(
+                              color: PungutColors.ink,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.authorName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: PungutColors.ink,
+                          ),
+                        ),
+                        Text(
+                          '@${item.authorUsername} · ${_relativeTime(item.createdAt)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: PungutColors.muted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (item.eventTitle != null)
-                    Positioned(
-                      top: 10,
-                      left: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: PungutColors.ink.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          item.eventTitle!,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
+                  if (item.wasteCollected > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: PungutColors.deepGreen,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '${item.wasteCollected} kg',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                 ],
               ),
+
               const SizedBox(height: 12),
-            ],
 
-            // Judul & Deskripsi
-            Text(
-              item.title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: PungutColors.ink,
-              ),
-            ),
-            if (item.description.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                item.description,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: PungutColors.muted,
-                  height: 1.4,
+              // Foto Aktivitas (jika ada)
+              if (item.photoUrl != null) ...[
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(
+                        item.photoUrl!,
+                        height: 180,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                    if (item.eventTitle != null)
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: PungutColors.ink.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            item.eventTitle!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-            ],
-
-            const SizedBox(height: 12),
-
-            // Info Durasi, Lokasi, Relawan
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                _InfoPill(
-                  icon: Icons.timer_outlined,
-                  label: '${item.durationMinutes} menit',
-                ),
-                _InfoPill(
-                  icon: Icons.place_outlined,
-                  label: item.location,
-                ),
-                _InfoPill(
-                  icon: Icons.group_outlined,
-                  label: '${item.volunteersCount} relawan',
-                ),
+                const SizedBox(height: 12),
               ],
-            ),
 
-            const Divider(height: 24, color: PungutColors.line),
-
-            // Footer Interaksi (Suka & Komentar)
-            Row(
-              children: [
-                Icon(
-                  item.isLiked ? Icons.favorite : Icons.favorite_border,
-                  size: 18,
-                  color: item.isLiked ? PungutColors.orange : PungutColors.muted,
+              // Judul & Deskripsi
+              Text(
+                item.title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: PungutColors.ink,
                 ),
-                const SizedBox(width: 6),
+              ),
+              if (item.description.isNotEmpty) ...[
+                const SizedBox(height: 4),
                 Text(
-                  '${item.likeCount} suka',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: item.isLiked ? PungutColors.ink : PungutColors.muted,
-                    fontWeight: item.isLiked ? FontWeight.w600 : FontWeight.normal,
+                  item.description,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: PungutColors.muted,
+                    height: 1.4,
                   ),
                 ),
-                const SizedBox(width: 18),
-                const Icon(Icons.chat_bubble_outline, size: 17, color: PungutColors.muted),
-                const SizedBox(width: 6),
-                Text(
-                  '${item.commentCount} komentar',
-                  style: theme.textTheme.bodySmall?.copyWith(color: PungutColors.muted),
-                ),
               ],
-            ),
-          ],
+
+              const SizedBox(height: 12),
+
+              // Info Durasi, Lokasi, Relawan
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  _InfoPill(
+                    icon: Icons.timer_outlined,
+                    label: '${item.durationMinutes} menit',
+                  ),
+                  _InfoPill(
+                    icon: Icons.place_outlined,
+                    label: item.location,
+                  ),
+                  _InfoPill(
+                    icon: Icons.group_outlined,
+                    label: '${item.volunteersCount} relawan',
+                  ),
+                ],
+              ),
+
+              const Divider(height: 24, color: PungutColors.line),
+
+              // Footer Interaksi (Suka & Komentar)
+              Row(
+                children: [
+                  InkWell(
+                    onTap: onToggleLike,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Row(
+                        children: [
+                          Icon(
+                            item.isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
+                            size: 18,
+                            color: item.isLiked ? PungutColors.green : PungutColors.muted,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${item.likeCount} suka',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: item.isLiked ? PungutColors.ink : PungutColors.muted,
+                              fontWeight: item.isLiked ? FontWeight.w600 : FontWeight.normal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  InkWell(
+                    onTap: onTap,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.chat_bubble_outline,
+                            size: 17,
+                            color: PungutColors.muted,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${item.commentCount} komentar',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: PungutColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  InkWell(
+                    onTap: onShare,
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.share_outlined,
+                            size: 17,
+                            color: PungutColors.muted,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Bagikan',
+                            style: TextStyle(fontSize: 12, color: PungutColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

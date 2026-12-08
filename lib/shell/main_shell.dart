@@ -32,7 +32,7 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   List<_Tab> get _tabs => [
     _Tab(
-      'Feed',
+      'Aktivitas',
       'PUNGUT',
       Icons.dynamic_feed_outlined,
       Icons.dynamic_feed,
