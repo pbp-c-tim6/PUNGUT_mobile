@@ -268,3 +268,217 @@ class MyDashboard {
         ],
       );
 }
+
+class ModerationReport {
+  const ModerationReport({
+    required this.id,
+    required this.title,
+    required this.locationName,
+    required this.note,
+    required this.categoryLabel,
+    required this.urgency,
+    required this.urgencyLabel,
+    required this.reporter,
+    required this.weightKg,
+    required this.photoUrl,
+    required this.createdAt,
+    required this.reviewedBy,
+  });
+
+  final int id;
+  final String title;
+  final String locationName;
+  final String note;
+  final String categoryLabel;
+  final String urgency;
+  final String urgencyLabel;
+  final String reporter;
+  final double? weightKg;
+  final String? photoUrl;
+  final DateTime createdAt;
+  final String? reviewedBy;
+
+  factory ModerationReport.fromJson(Map<String, dynamic> json) {
+    // Urutan cadangannya sama dengan halaman moderasi di web.
+    String firstFilled(List<String> keys) => keys
+        .map((key) => (json[key] as String?) ?? '')
+        .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+
+    final title = firstFilled(['title', 'location_name']);
+    final photo = firstFilled(['photo_url']);
+    return ModerationReport(
+      id: json['id'] as int,
+      title: title.isEmpty ? 'Tanpa judul' : title,
+      locationName: firstFilled(['location_name']),
+      note: firstFilled(['cleanup_notes', 'description']),
+      categoryLabel: json['category_label'] as String,
+      urgency: json['urgency'] as String,
+      urgencyLabel: json['urgency_label'] as String,
+      reporter: json['reporter'] as String,
+      weightKg: (json['collected_weight_kg'] as num?)?.toDouble(),
+      photoUrl: photo.isEmpty ? null : photo,
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+      reviewedBy: json['reviewed_by'] as String?,
+    );
+  }
+
+  static List<ModerationReport> listFromJson(Object? json) => [
+        for (final row in json as List) ModerationReport.fromJson(row as Map<String, dynamic>),
+      ];
+}
+
+class ModerationQueue {
+  const ModerationQueue({
+    required this.status,
+    required this.sort,
+    required this.counts,
+    required this.averageAge,
+    required this.reviewedToday,
+    required this.isQueue,
+    required this.reports,
+  });
+
+  final String status;
+  final String sort;
+  final Map<String, int> counts;
+  final String averageAge;
+  final int reviewedToday;
+  final bool isQueue; // true = laporan di tab ini masih bisa diputuskan
+  final List<ModerationReport> reports;
+
+  factory ModerationQueue.fromJson(Map<String, dynamic> json) => ModerationQueue(
+        status: json['status'] as String,
+        sort: json['sort'] as String,
+        counts: Map<String, int>.from(json['counts'] as Map),
+        averageAge: json['average_age'] as String,
+        reviewedToday: json['reviewed_today'] as int,
+        isQueue: json['is_queue'] as bool,
+        reports: ModerationReport.listFromJson(json['results']),
+      );
+}
+
+class AdminCount {
+  const AdminCount({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  static List<AdminCount> listFromJson(Object? json) => [
+        for (final row in (json as List).cast<Map<String, dynamic>>())
+          AdminCount(label: row['label'] as String, count: row['count'] as int),
+      ];
+}
+
+class AdminSummary {
+  const AdminSummary({
+    required this.activeMembers,
+    required this.newMembers,
+    required this.openReports,
+    required this.newReports,
+    required this.upcomingEvents,
+    required this.newEvents,
+    required this.resolutionRate,
+    required this.totalReports,
+    required this.week,
+    required this.reportStatus,
+    required this.attention,
+  });
+
+  final int activeMembers;
+  final int newMembers;
+  final int openReports;
+  final int newReports;
+  final int upcomingEvents;
+  final int newEvents;
+  final int resolutionRate;
+  final int totalReports;
+  final List<AdminCount> week;
+  final List<AdminCount> reportStatus;
+  final List<ModerationReport> attention;
+
+  factory AdminSummary.fromJson(Map<String, dynamic> json) => AdminSummary(
+        activeMembers: json['active_members'] as int,
+        newMembers: json['new_members'] as int,
+        openReports: json['open_reports'] as int,
+        newReports: json['new_reports'] as int,
+        upcomingEvents: json['upcoming_events'] as int,
+        newEvents: json['new_events'] as int,
+        resolutionRate: json['resolution_rate'] as int,
+        totalReports: json['total_reports'] as int,
+        week: AdminCount.listFromJson(json['week']),
+        reportStatus: AdminCount.listFromJson(json['report_status']),
+        attention: ModerationReport.listFromJson(json['attention']),
+      );
+}
+
+class AdminUser {
+  const AdminUser({
+    required this.id,
+    required this.username,
+    required this.displayName,
+    required this.email,
+    required this.neighborhood,
+    required this.isActive,
+    required this.isStaff,
+    required this.dateJoined,
+    required this.reportCount,
+    required this.eventCount,
+  });
+
+  final int id;
+  final String username;
+  final String displayName;
+  final String email;
+  final String neighborhood;
+  final bool isActive;
+  final bool isStaff;
+  final DateTime dateJoined;
+  final int reportCount;
+  final int eventCount;
+
+  String get name => displayName.isEmpty ? username : displayName;
+
+  factory AdminUser.fromJson(Map<String, dynamic> json) => AdminUser(
+        id: json['id'] as int,
+        username: json['username'] as String,
+        displayName: (json['display_name'] as String?) ?? '',
+        email: (json['email'] as String?) ?? '',
+        neighborhood: (json['neighborhood'] as String?) ?? '',
+        isActive: json['is_active'] as bool,
+        isStaff: json['is_staff'] as bool,
+        dateJoined: DateTime.parse(json['date_joined'] as String).toLocal(),
+        reportCount: json['report_count'] as int,
+        eventCount: json['event_count'] as int,
+      );
+}
+
+class AdminUserPage {
+  const AdminUserPage({
+    required this.status,
+    required this.query,
+    required this.counts,
+    required this.page,
+    required this.numPages,
+    required this.users,
+  });
+
+  final String status;
+  final String query;
+  final Map<String, int> counts; // total, active, banned
+  final int page;
+  final int numPages;
+  final List<AdminUser> users;
+
+  bool get hasMore => page < numPages;
+
+  factory AdminUserPage.fromJson(Map<String, dynamic> json) => AdminUserPage(
+        status: json['status'] as String,
+        query: json['query'] as String,
+        counts: Map<String, int>.from(json['counts'] as Map),
+        page: json['page'] as int,
+        numPages: json['num_pages'] as int,
+        users: [
+          for (final row in (json['results'] as List).cast<Map<String, dynamic>>()) AdminUser.fromJson(row),
+        ],
+      );
+}

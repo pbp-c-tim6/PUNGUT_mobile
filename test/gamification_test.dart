@@ -12,7 +12,9 @@ import 'package:pungut/core/theme.dart';
 import 'package:pungut/modules/gamification/badges_page.dart';
 import 'package:pungut/modules/gamification/dashboard_page.dart';
 import 'package:pungut/modules/gamification/leaderboard_page.dart';
+import 'package:pungut/modules/gamification/moderation_page.dart';
 import 'package:pungut/modules/gamification/notifications_page.dart';
+import 'package:pungut/modules/gamification/users_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response jsonResponse(Object body, [int status = 200]) => http.Response.bytes(
@@ -101,8 +103,227 @@ const earlyBird = {
   'earned': false,
 };
 
+const reportJson = {
+  'id': 7,
+  'title': '',
+  'location_name': 'Kali Ciliwung',
+  'description': 'Banyak plastik',
+  'cleanup_notes': '',
+  'category_label': 'Sungai / Pantai',
+  'urgency': 'high',
+  'urgency_label': 'Mendesak',
+  'reporter': 'ana',
+  'collected_weight_kg': 3.0,
+  'photo_url': null,
+  'created_at': '2026-11-30T08:00:00Z',
+  'reviewed_by': null,
+  'reviewed_at': null,
+};
+
+Map<String, dynamic> moderationJson(Uri url, {bool empty = false}) {
+  final status = url.queryParameters['status']!;
+  return {
+    'status': status,
+    'sort': url.queryParameters['sort'],
+    'counts': {'pending': empty ? 0 : 1, 'high': 0, 'rejected': 0, 'resolved': 0},
+    'average_age': '2j 5m',
+    'reviewed_today': 0,
+    'is_queue': status == 'pending' || status == 'high',
+    'results': [if (!empty && status == 'pending') reportJson],
+  };
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final isAdmin in [true, false]) {
+    testWidgets('tombol dashboard admin, is_admin=$isAdmin', (tester) async {
+      final client = MockClient((req) async => switch (req.url.path) {
+            '/api/auth/token/' => jsonResponse({
+                'token': 'tok',
+                'user': {'id': 1, 'username': 'sabri', 'display_name': 'Sabri', 'is_admin': isAdmin},
+              }),
+            '/api/gamification/admin/summary/' => jsonResponse({
+                'active_members': 12,
+                'new_members': 2,
+                'open_reports': 1,
+                'new_reports': 1,
+                'upcoming_events': 3,
+                'new_events': 0,
+                'resolution_rate': 50,
+                'total_reports': 2,
+                'week': [
+                  {'label': 'Sen', 'count': 0, 'is_today': true},
+                ],
+                'report_status': [
+                  {'label': 'Resolved', 'count': 1, 'percent': 50},
+                ],
+                'attention': [reportJson],
+              }),
+            _ => jsonResponse(leaderboardJson('month')),
+          });
+      final session = Session(api: ApiClient(tokenProvider: () => 'tok', client: client));
+      await session.login('sabri', 'x');
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: session,
+        child: const MaterialApp(home: Scaffold(body: LeaderboardPage())),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dashboard Admin'), isAdmin ? findsOneWidget : findsNothing);
+      if (!isAdmin) return;
+
+      await tester.tap(find.text('Dashboard Admin'));
+      await tester.pumpAndSettle();
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('Kali Ciliwung'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Sen'), 200);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('moderasi: koreksi berat lalu verifikasi', (tester) async {
+    final posts = <http.Request>[];
+    final client = MockClient((req) async {
+      if (req.method == 'POST') {
+        posts.add(req);
+        return jsonResponse({'detail': 'Laporan LP-7 diverifikasi.'});
+      }
+      return jsonResponse(moderationJson(req.url, empty: posts.isNotEmpty));
+    });
+
+    await tester.pumpWidget(wrap(const ModerationPage(), client));
+    await tester.pumpAndSettle();
+    expect(find.text('Menunggu (1)'), findsOneWidget);
+    expect(find.text('Banyak plastik'), findsOneWidget);
+
+    await tester.tap(find.text('Verifikasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('3.00'), findsOneWidget);
+    for (final invalid in ['0', 'NaN', '5001']) {
+      await tester.enterText(find.byType(TextFormField), invalid);
+      await tester.tap(find.text('Simpan verifikasi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Isi berat 0,01 sampai 5000 kg.'), findsOneWidget);
+    }
+    expect(posts, isEmpty);
+
+    await tester.enterText(find.byType(TextFormField), '4,25');
+    await tester.tap(find.text('Simpan verifikasi'));
+    await tester.pumpAndSettle();
+    expect(posts.single.url.path, '/api/gamification/admin/moderation/7/verify/');
+    expect(jsonDecode(posts.single.body), {'collected_weight_kg': '4.25'});
+    expect(find.text('Laporan LP-7 diverifikasi.'), findsOneWidget);
+    expect(find.text('Tidak ada laporan di kategori ini.'), findsOneWidget);
+  });
+
+  testWidgets('moderasi: tolak perlu konfirmasi dan error server tampil', (tester) async {
+    final posts = <String>[];
+    final client = MockClient((req) async {
+      if (req.method == 'POST') {
+        posts.add(req.url.path);
+        return jsonResponse({'detail': 'Kamu tidak dapat memverifikasi laporanmu sendiri.'}, 403);
+      }
+      return jsonResponse(moderationJson(req.url));
+    });
+
+    await tester.pumpWidget(wrap(const ModerationPage(), client));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tolak'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(posts, isEmpty);
+
+    await tester.tap(find.text('Tolak'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tolak laporan'));
+    await tester.pumpAndSettle();
+    expect(posts, ['/api/gamification/admin/moderation/7/reject/']);
+    expect(find.textContaining('laporanmu sendiri'), findsOneWidget);
+    expect(find.text('Kali Ciliwung'), findsOneWidget);
+
+    await tester.tap(find.text('Ditolak (0)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada laporan di kategori ini.'), findsOneWidget);
+  });
+
+  testWidgets('kelola user: cari, blokir dengan konfirmasi, filter diblokir', (tester) async {
+    Map<String, dynamic> user(int id, String username, {bool active = true, bool staff = false}) => {
+          'id': id,
+          'username': username,
+          'display_name': '',
+          'email': '$username@x.id',
+          'neighborhood': '',
+          'is_active': active,
+          'is_staff': staff,
+          'date_joined': '2026-11-01T08:00:00Z',
+          'report_count': 2,
+          'event_count': 0,
+        };
+    var anaActive = true;
+    Map<String, int> counts() => {'total': 2, 'active': anaActive ? 2 : 1, 'banned': anaActive ? 0 : 1};
+    final gets = <Uri>[];
+    final posts = <String>[];
+    final client = MockClient((req) async {
+      if (req.method == 'POST') {
+        posts.add(req.url.path);
+        anaActive = false;
+        return jsonResponse({
+          'detail': 'ana diblokir dan tidak bisa login lagi.',
+          'user': user(2, 'ana', active: false),
+          'counts': counts(),
+        });
+      }
+      gets.add(req.url);
+      final status = req.url.queryParameters['status']!;
+      final q = req.url.queryParameters['q']!;
+      final rows = [user(1, 'admin', staff: true), user(2, 'ana', active: anaActive)].where((u) =>
+          (u['username'] as String).contains(q) && (status == 'all' || (status == 'active') == u['is_active']));
+      return jsonResponse({
+        'query': q,
+        'status': status,
+        'counts': counts(),
+        'page': 1,
+        'num_pages': 1,
+        'results': rows.toList(),
+      });
+    });
+
+    await tester.pumpWidget(wrap(const UsersPage(), client));
+    await tester.pumpAndSettle();
+    expect(find.text('Semua (2)'), findsOneWidget);
+    expect(find.text('Blokir'), findsOneWidget); // admin tidak punya tombol
+
+    await tester.enterText(find.byType(TextField), ' zzz ');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(gets.last.queryParameters['q'], 'zzz');
+    expect(find.text('Tidak ada user yang cocok dengan "zzz".'), findsOneWidget);
+    await tester.tap(find.byTooltip('Hapus pencarian'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Blokir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(posts, isEmpty);
+
+    await tester.tap(find.text('Blokir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Blokir'));
+    await tester.pumpAndSettle();
+    expect(posts, ['/api/gamification/admin/users/2/toggle-active/']);
+    expect(find.text('ana diblokir dan tidak bisa login lagi.'), findsOneWidget);
+    expect(find.text('Aktifkan'), findsOneWidget);
+    expect(find.text('Diblokir (1)'), findsOneWidget);
+
+    await tester.tap(find.text('Diblokir (1)'));
+    await tester.pumpAndSettle();
+    expect(gets.last.queryParameters['status'], 'banned');
+    expect(find.text('ana'), findsOneWidget);
+  });
 
   testWidgets('badges menampilkan progres dan badge tanpa data', (tester) async {
     final client = MockClient((_) async => jsonResponse({
