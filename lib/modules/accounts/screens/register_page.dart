@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api_client.dart';
-import '../../core/session.dart';
-import '../../widgets/pungut_logo.dart';
+import '../../../core/api_client.dart';
+import '../../../core/session.dart';
+import '../../../widgets/pungut_logo.dart';
 
 /// Modul 1 - Registrasi akun.
 class RegisterPage extends StatefulWidget {

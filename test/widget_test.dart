@@ -124,9 +124,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Budi'), findsOneWidget);
-    expect(find.byTooltip('Notifikasi'), findsOneWidget);
+    expect(find.byTooltip('Pengaturan'), findsOneWidget);
 
-    await tester.tap(find.text('Keluar'));
+    await tester.tap(find.byTooltip('Pengaturan'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar dari akun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Kamu belum masuk'), findsOneWidget);
   });
