@@ -45,6 +45,11 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   final _queryController = TextEditingController();
   final _mapController = MapController();
   final _geocoder = _NominatimClient();
+  late final NetworkTileProvider _tileProvider = NetworkTileProvider(
+    headers: kIsWeb
+        ? <String, String>{}
+        : <String, String>{'User-Agent': 'PUNGUT Mobile/1.0'},
+  );
   Timer? _reverseTimer;
   LatLng? _selectedPoint;
   String _selectedName = '';
@@ -240,40 +245,45 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 ),
               ),
             if (_results.isNotEmpty)
-              Container(
-                height: 166,
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                decoration: BoxDecoration(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Material(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: PungutColors.line),
-                ),
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  itemCount: _results.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final place = _results[index];
-                    return ListTile(
-                      dense: true,
-                      leading: const Icon(
-                        Icons.location_on_outlined,
-                        color: PungutColors.green,
-                      ),
-                      title: Text(
-                        place.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        place.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () => _chooseResult(place),
-                    );
-                  },
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: const BorderSide(color: PungutColors.line),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SizedBox(
+                    height: 166,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      itemCount: _results.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final place = _results[index];
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.location_on_outlined,
+                            color: PungutColors.green,
+                          ),
+                          title: Text(
+                            place.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            place.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _chooseResult(place),
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
             Expanded(
@@ -298,11 +308,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                       TileLayer(
                         urlTemplate:
                             'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        tileProvider: NetworkTileProvider(
-                          headers: kIsWeb
-                              ? const {}
-                              : const {'User-Agent': 'PUNGUT Mobile/1.0'},
-                        ),
+                        tileProvider: _tileProvider,
                         userAgentPackageName: 'id.pungut.mobile',
                       ),
                       if (point != null)

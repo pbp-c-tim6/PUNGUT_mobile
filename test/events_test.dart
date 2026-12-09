@@ -73,7 +73,7 @@ void main() {
     );
   });
 
-  testWidgets('menampilkan empty state ketika API tidak punya event', (
+  testWidgets('empty state event tidak menampilkan tombol muat ulang', (
     tester,
   ) async {
     final client = MockClient((_) async => jsonResponse([]));
@@ -82,12 +82,44 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
+      find.text('Belum ada event yang tersedia saat ini.'),
+      findsOneWidget,
+    );
+    expect(find.text('Muat ulang'), findsNothing);
+  });
+
+  testWidgets('empty state menjelaskan pencarian dan filter event', (
+    tester,
+  ) async {
+    final queries = <Map<String, String>>[];
+    final client = MockClient((request) async {
+      queries.add(request.url.queryParameters);
+      return jsonResponse([]);
+    });
+
+    await tester.pumpWidget(eventsApp(client));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Tebet');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(
       find.text(
-        'Belum ada event yang sesuai. Coba ubah filter atau buat aksi baru.',
+        'Tidak ada event yang cocok dengan "Tebet". Coba kata kunci lain.',
       ),
       findsOneWidget,
     );
-    expect(find.text('Muat ulang'), findsOneWidget);
+    expect(queries.last['q'], 'Tebet');
+
+    await tester.tap(find.text('Pantai'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Tidak ada event yang cocok dengan pencarian dan filter saat ini. Coba ubah kata kunci atau filter.',
+      ),
+      findsOneWidget,
+    );
+    expect(queries.last['category'], 'beach');
   });
 
   testWidgets('menampilkan error dan retry berhasil memuat event', (

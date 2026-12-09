@@ -299,6 +299,18 @@ class _EventsPageState extends State<EventsPage> {
       );
     }
     if (_events.isEmpty) {
+      final search = _searchController.text.trim();
+      final hasFilters = _category.isNotEmpty || _filter.isNotEmpty;
+      final emptyTitle = search.isNotEmpty || hasFilters
+          ? 'Tidak ada event yang cocok'
+          : 'Belum ada event';
+      final emptyMessage = search.isNotEmpty && hasFilters
+          ? 'Tidak ada event yang cocok dengan pencarian dan filter saat ini. Coba ubah kata kunci atau filter.'
+          : search.isNotEmpty
+          ? 'Tidak ada event yang cocok dengan "$search". Coba kata kunci lain.'
+          : hasFilters
+          ? 'Tidak ada event yang sesuai dengan filter saat ini. Coba ubah kategori atau rentang waktu.'
+          : 'Belum ada event yang tersedia saat ini.';
       return RefreshIndicator(
         onRefresh: _loadEvents,
         child: ListView(
@@ -307,13 +319,8 @@ class _EventsPageState extends State<EventsPage> {
             const SizedBox(height: 22),
             PungutEmptyState(
               icon: Icons.event_available_outlined,
-              title: 'Belum ada aksi yang cocok',
-              message: 'Belum ada event yang sesuai. Coba ubah filter atau buat aksi baru.',
-              action: OutlinedButton.icon(
-                onPressed: _loadEvents,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Muat ulang'),
-              ),
+              title: emptyTitle,
+              message: emptyMessage,
             ),
           ],
         ),
