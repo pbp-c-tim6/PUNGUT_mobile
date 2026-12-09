@@ -125,7 +125,10 @@ class _ProfilePageState extends State<ProfilePage> {
                         ? Image.memory(selectedBytes!, fit: BoxFit.cover)
                         : _bannerBytes != null
                         ? Image.memory(_bannerBytes!, fit: BoxFit.cover)
-                        : Image.asset('Background.png', fit: BoxFit.cover),
+                        : Image.asset(
+                            'assets/images/Background.png',
+                            fit: BoxFit.cover,
+                          ),
                   ),
                 ),
                 if (error != null) ...[
@@ -478,7 +481,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     _bannerBytes == null
                         ? Image.asset(
-                            'Background.png',
+                            'assets/images/Background.png',
                             fit: BoxFit.cover,
                             alignment: Alignment.topCenter,
                             errorBuilder: (context, error, stackTrace) =>
