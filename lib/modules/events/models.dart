@@ -69,8 +69,6 @@ class CleanupEvent {
       longitude: _readDouble(json['longitude']),
       eventDate: _readDate(json['event_date']),
       quota: _readInt(json['quota']) ?? 0,
-      organizer:
-          _readText(json['creator_name']) ?? _readText(json['organizer']),
       categoryLabel:
           _readText(json['category_label']) ?? _categoryName(category),
       status: status,
