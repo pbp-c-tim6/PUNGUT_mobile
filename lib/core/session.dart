@@ -110,6 +110,36 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Membuat akun baru, lalu langsung masuk ke aplikasi.
+  Future<void> register({
+    required String username,
+    required String password,
+    required String passwordConfirmation,
+    String? displayName,
+  }) async {
+    final data = await api.post(
+      '/api/accounts/register/',
+      body: {
+        'username': username,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+        if (displayName != null && displayName.isNotEmpty)
+          'display_name': displayName,
+      },
+    ) as Map<String, dynamic>;
+
+    if (data['token'] is String && data['user'] is Map) {
+      _token = data['token'] as String;
+      _user = CurrentUser.fromJson(
+        Map<String, dynamic>.from(data['user'] as Map),
+      );
+      await _save();
+      notifyListeners();
+    } else {
+      await login(username, password);
+    }
+  }
+
   Future<void> logout() async {
     try {
       await api.post('/api/auth/logout/');

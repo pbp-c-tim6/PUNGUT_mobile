@@ -24,12 +24,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
     'community': 'Komunitas',
   };
 
-  static const _icons = {
-    'event': Icons.event_outlined,
-    'report': Icons.report_outlined,
-    'community': Icons.forum_outlined,
-  };
-
   String _filter = 'all';
   List<AppNotification> _items = [];
   int _unread = 0;
@@ -115,11 +109,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
       appBar: AppBar(
         title: const Text('Notifikasi'),
         actions: [
-          IconButton(
-            tooltip: 'Tandai semua dibaca',
-            onPressed: _unread == 0 ? null : _readAll,
-            icon: const Icon(Icons.done_all),
-          ),
+          // Seperti di web: tombolnya hanya muncul kalau ada yang belum dibaca.
+          if (_unread > 0) TextButton(onPressed: _readAll, child: const Text('Tandai semua dibaca')),
         ],
       ),
       body: Column(
@@ -134,7 +125,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(e.key == 'unread' && _unread > 0 ? '${e.value} ($_unread)' : e.value),
+                      label: Text(e.key == 'unread' && _unread > 0 ? '${e.value} $_unread' : e.value),
                       selected: _filter == e.key,
                       onSelected: (_) {
                         setState(() {
@@ -174,34 +165,93 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ],
       );
     }
-    return ListView.separated(
-      itemCount: _items.length,
-      separatorBuilder: (_, _) => const Divider(height: 1, color: PungutColors.line),
+    // Daftar bergrup seperti di web: Hari ini / Kemarin / Minggu ini / Lebih lama.
+    final today = DateTime.now();
+    final rows = <Object>[];
+    String? lastGroup;
+    for (final item in _items) {
+      final group = _group(item.createdAt, today);
+      if (group != lastGroup) rows.add(group);
+      lastGroup = group;
+      rows.add(item);
+    }
+    return ListView.builder(
+      itemCount: rows.length,
       itemBuilder: (context, i) {
-        final item = _items[i];
+        final row = rows[i];
+        if (row is String) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text(
+              row.toUpperCase(),
+              style: const TextStyle(color: PungutColors.muted, fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          );
+        }
+        final item = row as AppNotification;
         return ListTile(
           tileColor: item.isRead ? null : PungutColors.softGreen,
-          leading: Icon(_icons[item.category] ?? Icons.info_outline, color: PungutColors.green),
-          title: Text(
-            item.title,
-            style: TextStyle(fontWeight: item.isRead ? FontWeight.normal : FontWeight.w600),
+          leading: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: PungutColors.softGreen,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: PungutColors.line),
+            ),
+            child: Text(
+              _initials[item.category] ?? 'SI',
+              style: const TextStyle(color: PungutColors.green, fontSize: 12, fontWeight: FontWeight.w700),
+            ),
           ),
-          subtitle: Text(
-            [if (item.message.isNotEmpty) item.message, _timeAgo(item.createdAt)].join('\n'),
+          title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: item.message.isEmpty ? null : Text(item.message),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _time(item.createdAt, today),
+                style: const TextStyle(color: PungutColors.muted, fontSize: 12),
+              ),
+              if (!item.isRead)
+                Semantics(
+                  label: 'Belum dibaca',
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 6),
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(color: PungutColors.green, shape: BoxShape.circle),
+                  ),
+                ),
+            ],
           ),
-          isThreeLine: item.message.isNotEmpty,
           onTap: () => _open(item),
         );
       },
     );
   }
 
-  static String _timeAgo(DateTime time) {
-    final diff = DateTime.now().difference(time);
-    if (diff.inMinutes < 1) return 'Baru saja';
-    if (diff.inHours < 1) return '${diff.inMinutes} menit lalu';
-    if (diff.inDays < 1) return '${diff.inHours} jam lalu';
-    if (diff.inDays < 7) return '${diff.inDays} hari lalu';
-    return '${time.day}/${time.month}/${time.year}';
+  static const _initials = {'event': 'EV', 'report': 'LA', 'community': 'KO'};
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  static DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
+
+  // Aturan yang sama dengan _notification_group di web.
+  static String _group(DateTime time, DateTime today) {
+    final days = _day(today).difference(_day(time)).inDays;
+    if (days <= 0) return 'Hari ini';
+    if (days == 1) return 'Kemarin';
+    if (days < 7) return 'Minggu ini';
+    return 'Lebih lama';
+  }
+
+  // Web: jam (HH:mm) untuk hari ini, selain itu tanggal ("7 Des").
+  static String _time(DateTime time, DateTime today) {
+    if (_day(time) == _day(today)) {
+      return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    }
+    return '${time.day} ${_months[time.month - 1]}';
   }
 }

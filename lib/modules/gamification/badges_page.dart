@@ -12,7 +12,7 @@ class BadgesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Badges')),
+        appBar: AppBar(title: const Text('Lencana')),
         body: const BadgesView(),
       );
 }
@@ -66,7 +66,7 @@ class _BadgesViewState extends State<BadgesView> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            '${data.earnedCount} dari ${data.totalCount} badge diperoleh',
+            '${data.earnedCount} dari ${data.totalCount} lencana diperoleh',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
@@ -81,7 +81,7 @@ class _BadgesViewState extends State<BadgesView> {
             BadgeTile(badge: next),
           ],
           const SizedBox(height: 16),
-          Text('Semua badge', style: Theme.of(context).textTheme.titleSmall),
+          Text('Semua lencana', style: Theme.of(context).textTheme.titleSmall),
           for (final badge in data.badges) BadgeTile(badge: badge),
         ],
       ),
