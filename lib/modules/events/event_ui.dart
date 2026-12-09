@@ -110,7 +110,7 @@ class PungutHeroCard extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(28),
     child: Container(
-      height: compact ? 166 : 202,
+      height: compact ? 176 : 202,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
@@ -168,7 +168,7 @@ class PungutHeroCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                SizedBox(height: compact ? 7 : 10),
+                SizedBox(height: compact ? 6 : 10),
                 Text(
                   title,
                   maxLines: compact ? 2 : 3,
@@ -182,7 +182,7 @@ class PungutHeroCard extends StatelessWidget {
                     letterSpacing: -.45,
                   ),
                 ),
-                SizedBox(height: compact ? 4 : 6),
+                SizedBox(height: compact ? 3 : 6),
                 Text(
                   subtitle,
                   maxLines: compact ? 2 : 2,
@@ -195,7 +195,7 @@ class PungutHeroCard extends StatelessWidget {
                   ),
                 ),
                 if (actionLabel != null && onAction != null) ...[
-                  SizedBox(height: compact ? 7 : 9),
+                  SizedBox(height: compact ? 6 : 9),
                   SizedBox(
                     height: 34,
                     child: FilledButton.icon(
@@ -371,28 +371,31 @@ class PungutChoiceChip extends StatelessWidget {
     child: InkWell(
       customBorder: const StadiumBorder(),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 15,
-                color: selected ? Colors.white : PungutVisual.moss,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 15,
+                  color: selected ? Colors.white : PungutVisual.moss,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : PungutVisual.evergreen,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              const SizedBox(width: 5),
             ],
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? Colors.white : PungutVisual.evergreen,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     ),

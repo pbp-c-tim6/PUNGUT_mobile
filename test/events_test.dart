@@ -117,6 +117,27 @@ void main() {
     expect(find.text('Jadwal belum ditentukan'), findsOneWidget);
   });
 
+  testWidgets('Event Saya tidak meminta data ketika pengguna belum login', (
+    tester,
+  ) async {
+    final requestedPaths = <String>[];
+    final client = MockClient((request) async {
+      requestedPaths.add(request.url.path);
+      return jsonResponse([]);
+    });
+
+    await tester.pumpWidget(eventsApp(client));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Event saya'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Login untuk melihat event yang kamu buat dan ikuti.'),
+      findsOneWidget,
+    );
+    expect(requestedPaths, isNot(contains('/api/events/mine/')));
+  });
+
   testWidgets('menangani bentuk response yang tidak sesuai tanpa crash', (
     tester,
   ) async {
@@ -129,10 +150,9 @@ void main() {
     expect(find.text('Coba lagi'), findsOneWidget);
   });
 
-  testWidgets('kartu event tidak overflow pada layar ponsel sempit', (
+  testWidgets('halaman event tidak overflow pada ukuran layar ponsel', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -151,13 +171,67 @@ void main() {
       ]),
     );
 
+    for (final size in const [
+      Size(320, 640),
+      Size(360, 800),
+      Size(393, 852),
+      Size(430, 932),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(eventsApp(client));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull, reason: 'Viewport $size');
+      expect(
+        find.text('Aksi Bersih Lingkungan Bersama Komunitas Jakarta Utara'),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('filter laporan dapat memilih status kebersihan', (tester) async {
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/events/reports/stats/') {
+        return jsonResponse({
+          'total_reports': 2,
+          'uncleaned_reports': 1,
+          'cleaned_reports': 1,
+        });
+      }
+      if (request.url.path == '/api/events/reports/') {
+        return jsonResponse([
+          {
+            'id': 1,
+            'title': 'Sampah di taman',
+            'category': 'plastic',
+            'cleanup_status': 'reported',
+          },
+          {
+            'id': 2,
+            'title': 'Area sungai selesai dibersihkan',
+            'category': 'plastic',
+            'cleanup_status': 'cleaned',
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
     await tester.pumpWidget(eventsApp(client));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Laporan'));
+    await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    expect(
-      find.text('Aksi Bersih Lingkungan Bersama Komunitas Jakarta Utara'),
-      findsOneWidget,
-    );
+    expect(find.text('Sampah di taman'), findsOneWidget);
+
+    final statusFilter = find.byTooltip('Filter status laporan');
+    await tester.ensureVisible(statusFilter);
+    await tester.tap(statusFilter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sudah dibersihkan').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sampah di taman'), findsNothing);
+    expect(find.text('Area sungai selesai dibersihkan'), findsOneWidget);
   });
 }

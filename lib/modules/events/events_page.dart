@@ -94,8 +94,9 @@ class _EventsPageState extends State<EventsPage> {
       2 => 'Tandai lokasi yang butuh perhatian komunitas.',
       _ => 'Temukan gerakan kecil yang membawa perubahan besar.',
     };
-    final headerScene =
-        _section == 2 ? PungutScene.report : PungutScene.cleanup;
+    final headerScene = _section == 2
+        ? PungutScene.report
+        : PungutScene.cleanup;
     return Column(
       children: [
         Padding(
@@ -106,7 +107,8 @@ class _EventsPageState extends State<EventsPage> {
                 title: headerTitle,
                 subtitle: headerSubtitle,
                 scene: headerScene,
-                actionLabel: isLoggedIn && _section != 2 ? 'Buat aksi' : null,
+                compact: true,
+                actionLabel: isLoggedIn && _section != 2 ? 'Buat event' : null,
                 onAction: isLoggedIn && _section != 2 ? _openCreate : null,
               ),
               const SizedBox(height: 10),
@@ -122,14 +124,14 @@ class _EventsPageState extends State<EventsPage> {
           child: switch (_section) {
             1 => const _MyEventsPage(),
             2 => const ReportsPage(),
-            _ => _explore(isLoggedIn),
+            _ => _explore(),
           },
         ),
       ],
     );
   }
 
-  Widget _explore(bool isLoggedIn) {
+  Widget _explore() {
     return Stack(
       children: [
         Column(
@@ -165,7 +167,7 @@ class _EventsPageState extends State<EventsPage> {
                   ),
                   const SizedBox(height: 10),
                   SizedBox(
-                    height: 38,
+                    height: 44,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: [
@@ -239,7 +241,7 @@ class _EventsPageState extends State<EventsPage> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 11,
-                            vertical: 8,
+                            vertical: 5,
                           ),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -267,16 +269,6 @@ class _EventsPageState extends State<EventsPage> {
             Expanded(child: _eventList()),
           ],
         ),
-        if (isLoggedIn)
-          Positioned(
-            right: 18,
-            bottom: 18,
-            child: FloatingActionButton.extended(
-              onPressed: _openCreate,
-              icon: const Icon(Icons.add),
-              label: const Text('Buat event'),
-            ),
-          ),
       ],
     );
   }
@@ -330,7 +322,7 @@ class _EventsPageState extends State<EventsPage> {
     return RefreshIndicator(
       onRefresh: _loadEvents,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: _events.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -626,11 +618,7 @@ class _CoverImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = path == null ? null : AppConfig.absoluteUrl(path!);
-    return PungutCoverVisual(
-      imageUrl: url,
-      category: category,
-      height: height,
-    );
+    return PungutCoverVisual(imageUrl: url, category: category, height: height);
   }
 }
 
@@ -663,11 +651,24 @@ class _MyEventsPageState extends State<_MyEventsPage> {
   String? _error;
   bool _loading = true;
   String _scope = '';
+  bool? _wasLoggedIn;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isLoggedIn = context.watch<Session>().isLoggedIn;
+    if (_wasLoggedIn == isLoggedIn) return;
+    _wasLoggedIn = isLoggedIn;
+
+    if (isLoggedIn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && context.read<Session>().isLoggedIn) _load();
+      });
+    } else {
+      _events = const [];
+      _error = null;
+      _loading = false;
+    }
   }
 
   Future<void> _load() async {
@@ -814,7 +815,7 @@ class _PageMessage extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final compact =
-          constraints.maxHeight.isFinite && constraints.maxHeight < 180;
+          constraints.maxHeight.isFinite && constraints.maxHeight < 240;
       final content = Padding(
         padding: EdgeInsets.all(compact ? 8 : 22),
         child: Column(

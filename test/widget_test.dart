@@ -61,6 +61,38 @@ void main() {
     expect(find.text('Bulan ini'), findsOneWidget);
   });
 
+  testWidgets('shell, Event, dan Laporan muat pada viewport ponsel umum', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final size in const [
+      Size(320, 640),
+      Size(360, 800),
+      Size(393, 852),
+      Size(430, 932),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(
+        PungutApp(key: ValueKey(size), session: fakeSession()),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'Feed viewport $size');
+
+      await tester.tap(find.text('Event'));
+      await tester.pumpAndSettle();
+      final eventLayoutError = tester.takeException();
+      expect(eventLayoutError, isNull, reason: 'Event viewport $size');
+
+      await tester.tap(find.text('Laporan'));
+      await tester.pumpAndSettle();
+      final reportLayoutError = tester.takeException();
+      expect(reportLayoutError, isNull, reason: 'Laporan viewport $size');
+    }
+  });
+
   testWidgets('login lalu logout dari tab Profil', (tester) async {
     await tester.pumpWidget(PungutApp(session: fakeSession()));
 

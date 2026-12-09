@@ -24,6 +24,7 @@ class _ReportsPageState extends State<ReportsPage> {
   int _uncleaned = 0;
   int _cleaned = 0;
   String _category = '';
+  String _cleanupStatus = '';
   String? _error;
   bool _loading = true;
 
@@ -75,12 +76,14 @@ class _ReportsPageState extends State<ReportsPage> {
     final search = _search.text.trim().toLowerCase();
     return _reports.where((report) {
       final categoryMatches = _category.isEmpty || report.category == _category;
+      final statusMatches =
+          _cleanupStatus.isEmpty || report.cleanupStatus == _cleanupStatus;
       final textMatches =
           search.isEmpty ||
           '${report.title} ${report.locationName} ${report.description} ${report.reporterDisplayName}'
               .toLowerCase()
               .contains(search);
-      return categoryMatches && textMatches;
+      return categoryMatches && statusMatches && textMatches;
     }).toList();
   }
 
@@ -104,119 +107,207 @@ class _ReportsPageState extends State<ReportsPage> {
     final loggedIn = context.watch<Session>().isLoggedIn;
     return Stack(
       children: [
-        Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          label: 'Total laporan',
-                          value: _total,
-                          icon: Icons.pin_drop_outlined,
-                          accent: PungutVisual.evergreen,
-                        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final height = constraints.maxHeight;
+            final listHeight = height.isFinite
+                ? (height * .4).clamp(100.0, 144.0)
+                : 144.0;
+            final headerHeight = height.isFinite
+                ? (height - listHeight).clamp(0.0, 320.0)
+                : 300.0;
+            return Column(
+              children: [
+                SizedBox(
+                  height: headerHeight,
+                  child: SingleChildScrollView(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _StatCard(
+                                  label: 'Total laporan',
+                                  value: _total,
+                                  icon: Icons.pin_drop_outlined,
+                                  accent: PungutVisual.evergreen,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: _StatCard(
+                                  label: 'Belum bersih',
+                                  value: _uncleaned,
+                                  icon: Icons.cleaning_services_outlined,
+                                  accent: const Color(0xFFD98248),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: _StatCard(
+                                  label: 'Sudah bersih',
+                                  value: _cleaned,
+                                  icon: Icons.check_circle_outline,
+                                  accent: PungutVisual.leaf,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (!loggedIn) ...[
+                            const SizedBox(height: 9),
+                            const _ReportNote(
+                              'Login melalui tab Profil untuk membuat atau mengelola laporan.',
+                            ),
+                          ],
+                          const SizedBox(height: 9),
+                          TextField(
+                            controller: _search,
+                            onChanged: (_) => setState(() {}),
+                            decoration: const InputDecoration(
+                              hintText: 'Cari laporan atau lokasi',
+                              prefixIcon: Icon(Icons.search_rounded),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 44,
+                                  child: ListView(
+                                    scrollDirection: Axis.horizontal,
+                                    children: [
+                                      _ReportFilter(
+                                        label: 'Semua',
+                                        value: '',
+                                        selected: _category,
+                                        onTap: _selectCategory,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _ReportFilter(
+                                        label: 'Umum',
+                                        value: 'mixed',
+                                        selected: _category,
+                                        onTap: _selectCategory,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _ReportFilter(
+                                        label: 'Plastik',
+                                        value: 'plastic',
+                                        selected: _category,
+                                        onTap: _selectCategory,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _ReportFilter(
+                                        label: 'Berbahaya',
+                                        value: 'hazardous',
+                                        selected: _category,
+                                        onTap: _selectCategory,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _ReportFilter(
+                                        label: 'Sungai / pantai',
+                                        value: 'waterway',
+                                        selected: _category,
+                                        onTap: _selectCategory,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _ReportFilter(
+                                        label: 'Organik',
+                                        value: 'organic',
+                                        selected: _category,
+                                        onTap: _selectCategory,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _ReportFilter(
+                                        label: 'Lainnya',
+                                        value: 'other',
+                                        selected: _category,
+                                        onTap: _selectCategory,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              PopupMenuButton<String>(
+                                tooltip: 'Filter status laporan',
+                                onSelected: (value) =>
+                                    setState(() => _cleanupStatus = value),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: '',
+                                    child: Text('Semua status'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'reported',
+                                    child: Text('Belum dibersihkan'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'cleaned',
+                                    child: Text('Sudah dibersihkan'),
+                                  ),
+                                ],
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 44,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _cleanupStatus.isEmpty
+                                        ? PungutVisual.ivory
+                                        : PungutVisual.leaf,
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: Border.all(
+                                      color: _cleanupStatus.isEmpty
+                                          ? PungutVisual.line
+                                          : PungutVisual.evergreen,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _cleanupStatus == 'reported'
+                                            ? 'Belum bersih'
+                                            : _cleanupStatus == 'cleaned'
+                                            ? 'Sudah bersih'
+                                            : 'Status',
+                                        style: TextStyle(
+                                          color: _cleanupStatus.isEmpty
+                                              ? PungutVisual.evergreen
+                                              : Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Icon(
+                                        Icons.expand_more_rounded,
+                                        size: 17,
+                                        color: _cleanupStatus.isEmpty
+                                            ? PungutVisual.evergreen
+                                            : Colors.white,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: _StatCard(
-                          label: 'Belum bersih',
-                          value: _uncleaned,
-                          icon: Icons.cleaning_services_outlined,
-                          accent: const Color(0xFFD98248),
-                        ),
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: _StatCard(
-                          label: 'Sudah bersih',
-                          value: _cleaned,
-                          icon: Icons.check_circle_outline,
-                          accent: PungutVisual.leaf,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (!loggedIn) ...[
-                    const SizedBox(height: 9),
-                    const _ReportNote(
-                      'Login melalui tab Profil untuk membuat atau mengelola laporan.',
-                    ),
-                  ],
-                  const SizedBox(height: 9),
-                  TextField(
-                    controller: _search,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      hintText: 'Cari laporan atau lokasi',
-                      prefixIcon: Icon(Icons.search_rounded),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 38,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        _ReportFilter(
-                          label: 'Semua',
-                          value: '',
-                          selected: _category,
-                          onTap: _selectCategory,
-                        ),
-                        const SizedBox(width: 7),
-                        _ReportFilter(
-                          label: 'Umum',
-                          value: 'mixed',
-                          selected: _category,
-                          onTap: _selectCategory,
-                        ),
-                        const SizedBox(width: 7),
-                        _ReportFilter(
-                          label: 'Plastik',
-                          value: 'plastic',
-                          selected: _category,
-                          onTap: _selectCategory,
-                        ),
-                        const SizedBox(width: 7),
-                        _ReportFilter(
-                          label: 'Berbahaya',
-                          value: 'hazardous',
-                          selected: _category,
-                          onTap: _selectCategory,
-                        ),
-                        const SizedBox(width: 7),
-                        _ReportFilter(
-                          label: 'Sungai / pantai',
-                          value: 'waterway',
-                          selected: _category,
-                          onTap: _selectCategory,
-                        ),
-                        const SizedBox(width: 7),
-                        _ReportFilter(
-                          label: 'Organik',
-                          value: 'organic',
-                          selected: _category,
-                          onTap: _selectCategory,
-                        ),
-                        const SizedBox(width: 7),
-                        _ReportFilter(
-                          label: 'Lainnya',
-                          value: 'other',
-                          selected: _category,
-                          onTap: _selectCategory,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(child: _list()),
-          ],
+                ),
+                Expanded(child: _list()),
+              ],
+            );
+          },
         ),
         if (loggedIn)
           Positioned(
@@ -237,14 +328,19 @@ class _ReportsPageState extends State<ReportsPage> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null && _reports.isEmpty) {
-      return _ListState(
-        icon: Icons.cloud_off_outlined,
-        message: _error!,
-        action: TextButton.icon(
-          onPressed: _load,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Coba lagi'),
-        ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _ListState(
+            icon: Icons.cloud_off_outlined,
+            message: _error!,
+            action: TextButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Coba lagi'),
+            ),
+          ),
+        ],
       );
     }
     final reports = _visibleReports;
@@ -332,15 +428,15 @@ class _StatCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-            Text(
-              '$value',
-              style: TextStyle(
-                color: PungutVisual.forest,
-                fontSize: 19,
-                height: 1,
-                fontWeight: FontWeight.w900,
+              Text(
+                '$value',
+                style: TextStyle(
+                  color: PungutVisual.forest,
+                  fontSize: 19,
+                  height: 1,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-            ),
               const SizedBox(height: 5),
               Text(
                 label,
@@ -467,9 +563,9 @@ class _ReportCard extends StatelessWidget {
                       PungutBadge(
                         report.verificationStatusLabel,
                         icon: Icons.verified_outlined,
-                      color: report.verificationStatus == 'rejected'
-                          ? const Color(0xFFB84F31)
-                          : PungutVisual.leaf,
+                        color: report.verificationStatus == 'rejected'
+                            ? const Color(0xFFB84F31)
+                            : PungutVisual.leaf,
                         background: report.verificationStatus == 'rejected'
                             ? const Color(0xFFFFEEE8)
                             : const Color(0xFFEEF3EC),
