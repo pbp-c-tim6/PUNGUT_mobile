@@ -6,9 +6,10 @@ import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
-import '../accounts/screens/profile_page.dart';
+import '../../widgets/page_intro_header.dart';
 import '../../widgets/pungut_logo.dart';
 import '../accounts/screens/login_page.dart';
+import '../accounts/screens/profile_page.dart';
 import 'activity_detail_page.dart';
 import 'create_activity_page.dart';
 import 'models.dart';
@@ -258,24 +259,9 @@ class _FeedPageState extends State<FeedPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Feed Aktivitas',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Lihat aksi bersih-bersih terbaru dari relawan komunitas.',
-                  style: TextStyle(color: PungutColors.muted, height: 1.35),
-                ),
-              ],
-            ),
+          const PageIntroHeader(
+            title: 'Feed Aktivitas',
+            subtitle: 'Cerita dan kontribusi relawan dalam menjaga lingkungan.',
           ),
           _FeedTopTabs(
             selectedIndex: _tabIndex,

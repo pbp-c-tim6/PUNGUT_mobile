@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/page_intro_header.dart';
 import '../accounts/screens/profile_page.dart';
 import 'admin_dashboard_page.dart';
 import 'badges_page.dart';
@@ -79,8 +80,14 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          const PageIntroHeader(
+            title: 'Peringkat',
+            subtitle:
+                'Apresiasi relawan dan komunitas paling aktif dalam aksi bersih lingkungan.',
+            padding: EdgeInsets.fromLTRB(0, 0, 0, 6),
+          ),
           if (loggedIn) ...[
             OutlinedButton.icon(
               onPressed: () => Navigator.of(
@@ -102,7 +109,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
             const SizedBox(height: 12),
           ],
           const _HeaderCard(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           // Sama seperti tab di web; Lencana hanya untuk user yang login (API-nya butuh login).
           if (loggedIn) ...[
             SegmentedButton<String>(
@@ -235,20 +242,10 @@ class _HeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Papan Peringkat Komunitas',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Apresiasi relawan dan komunitas paling aktif dalam aksi bersih lingkungan.',
-            style: TextStyle(color: PungutColors.green),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Text(
+        'Papan Peringkat Komunitas',
+        style: Theme.of(context).textTheme.titleLarge,
       ),
     ),
   );

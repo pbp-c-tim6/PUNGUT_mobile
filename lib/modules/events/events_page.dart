@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/page_intro_header.dart';
 import 'event_detail_page.dart';
 import 'event_form_page.dart';
 import 'event_ui.dart';
@@ -97,49 +98,62 @@ class _EventsPageState extends State<EventsPage> {
     final headerScene = _section == 2
         ? PungutScene.report
         : PungutScene.cleanup;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 9),
+    return NestedScrollView(
+      headerSliverBuilder: (_, _) => [
+        SliverToBoxAdapter(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PungutHeroCard(
-                title: headerTitle,
-                subtitle: headerSubtitle,
-                scene: headerScene,
-                compact: true,
-                actionLabel: isLoggedIn && _section != 2 ? 'Buat event' : null,
-                onAction: isLoggedIn && _section != 2 ? _openCreate : null,
+              const PageIntroHeader(
+                title: 'Event',
+                subtitle:
+                    'Temukan dan ikuti kegiatan bersih-bersih lingkungan di seluruh Indonesia.',
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
               ),
-              const SizedBox(height: 10),
-              PungutSegmentedTabs(
-                labels: const ['Jelajahi', 'Event saya', 'Laporan'],
-                selectedIndex: _section,
-                onSelected: (value) => setState(() => _section = value),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                child: Column(
+                  children: [
+                    PungutHeroCard(
+                      title: headerTitle,
+                      subtitle: headerSubtitle,
+                      scene: headerScene,
+                      compact: true,
+                      actionLabel: isLoggedIn && _section != 2 ? 'Buat event' : null,
+                      onAction: isLoggedIn && _section != 2 ? _openCreate : null,
+                    ),
+                    const SizedBox(height: 8),
+                    PungutSegmentedTabs(
+                      labels: const ['Jelajahi', 'Event saya', 'Laporan'],
+                      selectedIndex: _section,
+                      onSelected: (value) => setState(() => _section = value),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        Expanded(
-          child: switch (_section) {
-            1 => const _MyEventsPage(),
-            2 => const ReportsPage(),
-            _ => _explore(),
-          },
-        ),
       ],
+      body: switch (_section) {
+        1 => const _MyEventsPage(),
+        2 => const ReportsPage(),
+        _ => _explore(),
+      },
     );
   }
 
   Widget _explore() {
-    return Stack(
-      children: [
-        Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Column(
-                children: [
+    return RefreshIndicator(
+      onRefresh: _loadEvents,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Column(
+              children: [
                   TextField(
                     controller: _searchController,
                     textInputAction: TextInputAction.search,
@@ -266,10 +280,9 @@ class _EventsPageState extends State<EventsPage> {
                 ],
               ),
             ),
-            Expanded(child: _eventList()),
-          ],
-        ),
-      ],
+          _eventList(),
+        ],
+      ),
     );
   }
 
@@ -285,7 +298,10 @@ class _EventsPageState extends State<EventsPage> {
 
   Widget _eventList() {
     if (_loading && _events.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
     if (_error != null && _events.isEmpty) {
       return _PageMessage(
@@ -299,34 +315,29 @@ class _EventsPageState extends State<EventsPage> {
       );
     }
     if (_events.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _loadEvents,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const SizedBox(height: 22),
-            PungutEmptyState(
-              icon: Icons.event_available_outlined,
-              title: 'Belum ada aksi yang cocok',
-              message: 'Belum ada event yang sesuai. Coba ubah filter atau buat aksi baru.',
-              action: OutlinedButton.icon(
-                onPressed: _loadEvents,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Muat ulang'),
-              ),
+      return Column(
+        children: [
+          const SizedBox(height: 22),
+          PungutEmptyState(
+            icon: Icons.event_available_outlined,
+            title: 'Belum ada aksi yang cocok',
+            message: 'Belum ada event yang sesuai. Coba ubah filter atau buat aksi baru.',
+            action: OutlinedButton.icon(
+              onPressed: _loadEvents,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Muat ulang'),
             ),
-          ],
-        ),
+          ),
+        ],
       );
     }
-    return RefreshIndicator(
-      onRefresh: _loadEvents,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: _events.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) => _EventCard(
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _events.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) => _EventCard(
           event: _events[index],
           onTap: () async {
             await Navigator.of(context).push<bool>(
@@ -337,7 +348,6 @@ class _EventsPageState extends State<EventsPage> {
             _loadEvents();
           },
         ),
-      ),
     );
   }
 }
@@ -815,7 +825,7 @@ class _PageMessage extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final compact =
-          constraints.maxHeight.isFinite && constraints.maxHeight < 240;
+          !constraints.maxHeight.isFinite || constraints.maxHeight < 240;
       final content = Padding(
         padding: EdgeInsets.all(compact ? 8 : 22),
         child: Column(
