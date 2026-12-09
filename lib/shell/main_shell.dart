@@ -12,10 +12,9 @@ import '../modules/maps/maps_page.dart';
 import '../widgets/pungut_logo.dart';
 
 class _Tab {
-  const _Tab(this.label, this.title, this.icon, this.selectedIcon, this.page);
+  const _Tab(this.label, this.icon, this.selectedIcon, this.page);
 
   final String label;
-  final String title;
   final IconData icon;
   final IconData selectedIcon;
   final Widget page;
@@ -33,22 +32,19 @@ class _MainShellState extends State<MainShell> {
   List<_Tab> get _tabs => [
     _Tab(
       'Aktivitas',
-      'PUNGUT',
       Icons.dynamic_feed_outlined,
       Icons.dynamic_feed,
       FeedPage(),
     ),
-    _Tab('Event', 'Event', Icons.event_outlined, Icons.event, EventsPage()),
-    _Tab('Peta', 'Peta', Icons.map_outlined, Icons.map, MapsPage()),
+    _Tab('Event', Icons.event_outlined, Icons.event, EventsPage()),
+    _Tab('Peta', Icons.map_outlined, Icons.map, MapsPage()),
     _Tab(
-      'Peringkat',
       'Peringkat',
       Icons.emoji_events_outlined,
       Icons.emoji_events,
       LeaderboardPage(),
     ),
     _Tab(
-      'Profil',
       'Profil',
       Icons.person_outline,
       Icons.person,
@@ -74,72 +70,57 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
     final loggedIn = session.isLoggedIn;
-    final tab = _tabs[_index];
-    final isFeed = tab.title == 'PUNGUT';
 
     return Scaffold(
       appBar: _index == 4
           ? null
           : AppBar(
-              title: isFeed
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const PungutLogo(size: 28),
-                        const SizedBox(width: 10),
-                        Text(tab.title),
-                      ],
-                    )
-                  : Text(tab.title),
+              title: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PungutLogo(size: 28),
+                  SizedBox(width: 10),
+                  Text('PUNGUT'),
+                ],
+              ),
               actions: [
-                if (isFeed) ...[
-                  IconButton(
-                    tooltip: loggedIn ? 'Notifikasi' : null,
-                    icon: const Icon(
-                      Icons.notifications_outlined,
-                      color: PungutColors.ink,
-                    ),
-                    onPressed: () {
-                      if (loggedIn) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const NotificationsPage(),
-                          ),
-                        );
-                      } else {
-                        setState(() => _index = 4);
-                      }
-                    },
+                IconButton(
+                  tooltip: loggedIn ? 'Notifikasi' : null,
+                  icon: const Icon(
+                    Icons.notifications_outlined,
+                    color: PungutColors.ink,
                   ),
-                  const SizedBox(width: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 16),
-                    child: GestureDetector(
-                      onTap: () => setState(() => _index = 4),
-                      child: CircleAvatar(
-                        radius: 19,
-                        backgroundColor: const Color(0xFFA7DEC9),
-                        child: Text(
-                          _initials(session.user),
-                          style: const TextStyle(
-                            color: PungutColors.ink,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                          ),
+                  onPressed: () {
+                    if (loggedIn) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const NotificationsPage(),
+                        ),
+                      );
+                    } else {
+                      setState(() => _index = 4);
+                    }
+                  },
+                ),
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: GestureDetector(
+                    onTap: () => setState(() => _index = 4),
+                    child: CircleAvatar(
+                      radius: 19,
+                      backgroundColor: const Color(0xFFA7DEC9),
+                      child: Text(
+                        _initials(session.user),
+                        style: const TextStyle(
+                          color: PungutColors.ink,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
                         ),
                       ),
                     ),
                   ),
-                ] else if (loggedIn)
-                  IconButton(
-                    tooltip: 'Notifikasi',
-                    icon: const Icon(Icons.notifications_outlined),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const NotificationsPage(),
-                      ),
-                    ),
-                  ),
+                ),
               ],
             ),
       // IndexedStack menjaga posisi scroll & data tiap tab saat berpindah tab.

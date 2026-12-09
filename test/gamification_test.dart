@@ -433,6 +433,11 @@ void main() {
     expect(x('Alex Chen'), lessThan(x('Maya Kim')));
     expect(x('Maya Kim'), lessThan(x('Lily Reed')));
     expect(find.text('9 pts · 9.00 kg'), findsOneWidget); // poin dan berat Maya di podium
+    await tester.scrollUntilVisible(
+      find.text('Rina Shah'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Rina Shah'), findsOneWidget); // peringkat 4 tetap di daftar
     expect(find.text('#4'), findsNothing); // nomor polos, seperti di web
     expect(find.text('4 cleanups · 6.00 kg'), findsOneWidget);
