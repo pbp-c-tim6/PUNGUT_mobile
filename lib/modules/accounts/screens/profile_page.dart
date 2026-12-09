@@ -16,12 +16,24 @@ import 'login_page.dart';
 import 'register_page.dart';
 import 'settings_page.dart';
 
+void openUserProfile(BuildContext context, int userId) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Profil')),
+        body: ProfilePage(userId: userId),
+      ),
+    ),
+  );
+}
+
 /// Modul 1 - Authentication & User Profile (PIC: Faaiz Abdallah Dhewanto).
 /// API: /api/accounts/ (login/logout bersama ada di /api/auth/)
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, this.onNavigate});
+  const ProfilePage({super.key, this.onNavigate, this.userId});
 
   final ValueChanged<int>? onNavigate;
+  final int? userId;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -47,7 +59,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final userId = context.watch<Session>().user?.id;
+    final userId = widget.userId ?? context.watch<Session>().user?.id;
     if (userId != _profileUserId) {
       _profileUserId = userId;
       _profile = null;
@@ -59,7 +71,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _badgesError = null;
       if (userId != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _loadProfile();
+          _loadProfile(userId);
           _loadActivities(userId);
           if (_selectedSection == 1) _loadEvents(userId);
           if (_selectedSection == 2) _loadBadges(userId);
@@ -68,16 +80,14 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _loadProfile() async {
+  Future<void> _loadProfile(int userId) async {
     final session = context.read<Session>();
-    final userId = session.user?.id;
-    if (userId == null) return;
     try {
       final profile = await AccountsService(session.api).getProfile(userId);
-      if (!mounted || session.user?.id != userId) return;
+      if (!mounted || _profileUserId != userId) return;
       setState(() => _profile = profile);
     } on ApiException {
-      // Keep session data visible when the profile endpoint is unavailable.
+      // Session data remains available as a fallback for the signed-in user.
     }
   }
 
@@ -207,22 +217,26 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final session = context.read<Session>();
       final rows = await AccountsService(session.api).getUserActivities(userId);
-      if (!mounted || session.user?.id != userId) return;
+      if (!mounted || _profileUserId != userId) return;
       setState(() {
         _activities = [for (final row in rows) ActivityItem.fromJson(row)];
       });
     } on ApiException catch (error) {
-      if (mounted) setState(() => _activitiesError = error.message);
+      if (mounted && _profileUserId == userId) {
+        setState(() => _activitiesError = error.message);
+      }
     } on FormatException {
-      if (mounted) {
+      if (mounted && _profileUserId == userId) {
         setState(() => _activitiesError = 'Format data aktivitas tidak valid.');
       }
     } on TypeError {
-      if (mounted) {
+      if (mounted && _profileUserId == userId) {
         setState(() => _activitiesError = 'Format data aktivitas tidak valid.');
       }
     } finally {
-      if (mounted) setState(() => _activitiesLoading = false);
+      if (mounted && _profileUserId == userId) {
+        setState(() => _activitiesLoading = false);
+      }
     }
   }
 
@@ -234,22 +248,26 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final session = context.read<Session>();
       final rows = await AccountsService(session.api).getUserEvents(userId);
-      if (!mounted || session.user?.id != userId) return;
+      if (!mounted || _profileUserId != userId) return;
       setState(() {
         _userEvents = [for (final row in rows) CleanupEvent.fromJson(row)];
       });
     } on ApiException catch (error) {
-      if (mounted) setState(() => _eventsError = error.message);
+      if (mounted && _profileUserId == userId) {
+        setState(() => _eventsError = error.message);
+      }
     } on FormatException {
-      if (mounted) {
+      if (mounted && _profileUserId == userId) {
         setState(() => _eventsError = 'Format data event tidak valid.');
       }
     } on TypeError {
-      if (mounted) {
+      if (mounted && _profileUserId == userId) {
         setState(() => _eventsError = 'Format data event tidak valid.');
       }
     } finally {
-      if (mounted) setState(() => _eventsLoading = false);
+      if (mounted && _profileUserId == userId) {
+        setState(() => _eventsLoading = false);
+      }
     }
   }
 
@@ -262,20 +280,24 @@ class _ProfilePageState extends State<ProfilePage> {
       final session = context.read<Session>();
       final response = await AccountsService(session.api).getUserBadges(userId);
       final badges = BadgeOverview.fromJson(response);
-      if (!mounted || session.user?.id != userId) return;
+      if (!mounted || _profileUserId != userId) return;
       setState(() => _badges = badges);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _badgesError = error.message);
+      if (mounted && _profileUserId == userId) {
+        setState(() => _badgesError = error.message);
+      }
     } on FormatException {
-      if (mounted) {
+      if (mounted && _profileUserId == userId) {
         setState(() => _badgesError = 'Format data lencana tidak valid.');
       }
     } on TypeError {
-      if (mounted) {
+      if (mounted && _profileUserId == userId) {
         setState(() => _badgesError = 'Format data lencana tidak valid.');
       }
     } finally {
-      if (mounted) setState(() => _badgesLoading = false);
+      if (mounted && _profileUserId == userId) {
+        setState(() => _badgesLoading = false);
+      }
     }
   }
 
@@ -373,28 +395,34 @@ class _ProfilePageState extends State<ProfilePage> {
             '${follower['first_name'] ?? ''} ${follower['last_name'] ?? ''}'
                 .trim();
         final picture = follower['profile_picture_url'] as String?;
+        final followerId = follower['id'] as int?;
         return ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: CircleAvatar(
-            child: picture == null || picture.isEmpty
-                ? Text(
-                    username.isEmpty
-                        ? 'U'
-                        : username.characters.first.toUpperCase(),
-                  )
-                : ClipOval(
-                    child: Image.network(
-                      picture,
-                      width: 40,
-                      height: 40,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Text(
-                        username.isEmpty
-                            ? 'U'
-                            : username.characters.first.toUpperCase(),
+          leading: GestureDetector(
+            onTap: followerId == null
+                ? null
+                : () => openUserProfile(context, followerId),
+            child: CircleAvatar(
+              child: picture == null || picture.isEmpty
+                  ? Text(
+                      username.isEmpty
+                          ? 'U'
+                          : username.characters.first.toUpperCase(),
+                    )
+                  : ClipOval(
+                      child: Image.network(
+                        picture,
+                        width: 40,
+                        height: 40,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Text(
+                          username.isEmpty
+                              ? 'U'
+                              : username.characters.first.toUpperCase(),
+                        ),
                       ),
                     ),
-                  ),
+            ),
           ),
           title: Text(name.isEmpty ? username : name),
           subtitle: Text('@$username'),
@@ -405,13 +433,26 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<Session>().user;
-    if (user == null) return _buildSignedOut(context);
+    final sessionUser = context.watch<Session>().user;
+    final userId = _profileUserId;
+    if (userId == null) return _buildSignedOut(context);
 
-    final initial = user.displayName.trim().isEmpty
-        ? 'P'
-        : user.displayName.trim().characters.first.toUpperCase();
     final profile = _profile ?? const <String, dynamic>{};
+    final profileName = (profile['display_name'] as String?)?.trim();
+    final sessionName = sessionUser?.displayName.trim() ?? '';
+    final displayName = profileName != null && profileName.isNotEmpty
+        ? profileName
+        : sessionName.isNotEmpty
+        ? sessionName
+        : '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'.trim();
+    final profileUsername = profile['username'] as String?;
+    final username = profileUsername?.isNotEmpty == true
+        ? profileUsername!
+        : sessionUser?.username ?? 'pengguna';
+    final isOwnProfile = sessionUser?.id == userId;
+    final initial = displayName.trim().isEmpty
+        ? 'P'
+        : displayName.trim().characters.first.toUpperCase();
     final bio = profile['bio'] as String?;
     final profilePictureUrl = profile['profile_picture_url'] as String?;
     final followers = profile['follower_count'] as int?;
@@ -452,36 +493,38 @@ class _ProfilePageState extends State<ProfilePage> {
                                 ),
                           )
                         : Image.memory(_bannerBytes!, fit: BoxFit.cover),
-                    Positioned(
-                      right: 16,
-                      bottom: 10,
-                      child: FilledButton.tonalIcon(
-                        onPressed: _showBannerEditor,
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: const Text('Ubah banner'),
+                    if (isOwnProfile)
+                      Positioned(
+                        right: 16,
+                        bottom: 10,
+                        child: FilledButton.tonalIcon(
+                          onPressed: _showBannerEditor,
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: const Text('Ubah banner'),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
-              Positioned(
-                right: 18,
-                top: 16,
-                child: Material(
-                  color: Colors.white,
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    tooltip: 'Pengaturan',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            SettingsPage(onNavigate: widget.onNavigate),
+              if (isOwnProfile)
+                Positioned(
+                  right: 18,
+                  top: 16,
+                  child: Material(
+                    color: Colors.white,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Pengaturan',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              SettingsPage(onNavigate: widget.onNavigate),
+                        ),
                       ),
+                      icon: const Icon(Icons.settings_outlined),
                     ),
-                    icon: const Icon(Icons.settings_outlined),
                   ),
                 ),
-              ),
               Positioned(
                 left: 18,
                 top: 130,
@@ -491,32 +534,33 @@ class _ProfilePageState extends State<ProfilePage> {
                   radius: 42,
                 ),
               ),
-              Positioned(
-                right: 18,
-                top: 171,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: PungutColors.deepGreen,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: PungutColors.line),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  onPressed: () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => EditProfilePage(
-                          user: user,
-                          onNavigate: widget.onNavigate,
-                        ),
+              if (isOwnProfile)
+                Positioned(
+                  right: 18,
+                  top: 171,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: PungutColors.deepGreen,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: PungutColors.line),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                    );
-                    if (mounted) _loadProfile();
-                  },
-                  child: const Text('Edit profil'),
+                    ),
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => EditProfilePage(
+                            user: sessionUser!,
+                            onNavigate: widget.onNavigate,
+                          ),
+                        ),
+                      );
+                      if (mounted) _loadProfile(userId);
+                    },
+                    child: const Text('Edit profil'),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -526,7 +570,7 @@ class _ProfilePageState extends State<ProfilePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                user.displayName,
+                displayName.isEmpty ? username : displayName,
                 style: const TextStyle(
                   color: PungutColors.ink,
                   fontSize: 22,
@@ -535,7 +579,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 3),
               Text(
-                '@${user.username} · Komunitas PUNGUT',
+                '@$username · Komunitas PUNGUT',
                 style: const TextStyle(color: PungutColors.muted, fontSize: 13),
               ),
               const SizedBox(height: 4),
@@ -601,7 +645,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     return Padding(
                       padding: const EdgeInsets.only(right: 20),
                       child: InkWell(
-                        onTap: () => _selectSection(index, user.id),
+                        onTap: () => _selectSection(index, userId),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           child: Column(

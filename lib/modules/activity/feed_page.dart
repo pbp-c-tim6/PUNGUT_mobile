@@ -6,6 +6,7 @@ import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../accounts/screens/profile_page.dart';
 import '../../widgets/pungut_logo.dart';
 import '../accounts/screens/login_page.dart';
 import 'activity_detail_page.dart';
@@ -64,8 +65,7 @@ class _FeedFilter {
     return count;
   }
 
-  bool get isModified =>
-      sort != _ActivitySort.newest || activeFilterCount > 0;
+  bool get isModified => sort != _ActivitySort.newest || activeFilterCount > 0;
 
   List<ActivityItem> apply(List<ActivityItem> items) {
     final now = DateTime.now();
@@ -170,10 +170,8 @@ class _FeedPageState extends State<FeedPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _FilterBottomSheet(
-        initial: _filter,
-        isLoggedIn: isLoggedIn,
-      ),
+      builder: (_) =>
+          _FilterBottomSheet(initial: _filter, isLoggedIn: isLoggedIn),
     );
     if (result != null && mounted) {
       setState(() => _filter = result);
@@ -186,14 +184,13 @@ class _FeedPageState extends State<FeedPage> {
   Future<void> _openCreateActivity() async {
     final session = context.read<Session>();
     if (!session.isLoggedIn) {
-      final loggedIn = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-      );
+      final loggedIn = await Navigator.of(context)
+          .push<bool>(MaterialPageRoute(builder: (_) => const LoginPage()));
       if (loggedIn != true || !mounted) return;
     }
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const CreateActivityPage()),
-    );
+    final created = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const CreateActivityPage()));
     if (created == true && mounted) {
       await _refresh();
     }
@@ -210,9 +207,7 @@ class _FeedPageState extends State<FeedPage> {
       });
     } else if (result is ActivityItem) {
       setState(() {
-        _items = [
-          for (final a in _items!) a.id == result.id ? result : a,
-        ];
+        _items = [for (final a in _items!) a.id == result.id ? result : a];
       });
     }
   }
@@ -220,31 +215,28 @@ class _FeedPageState extends State<FeedPage> {
   Future<void> _toggleLike(ActivityItem item) async {
     final session = context.read<Session>();
     if (!session.isLoggedIn) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-      );
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const LoginPage()));
       return;
     }
     if (_likingIds.contains(item.id)) return;
     setState(() => _likingIds.add(item.id));
     try {
-      final res = await session.api.post('/api/activity/${item.id}/like/')
-          as Map<String, dynamic>;
+      final res = await session.api.post(
+        '/api/activity/${item.id}/like/',
+      ) as Map<String, dynamic>;
       if (!mounted || _items == null) return;
       final updated = item.copyWith(
         isLiked: res['liked'] as bool? ?? !item.isLiked,
         likeCount: res['total_likes'] as int? ?? item.likeCount,
       );
       setState(() {
-        _items = [
-          for (final a in _items!) a.id == updated.id ? updated : a,
-        ];
+        _items = [for (final a in _items!) a.id == updated.id ? updated : a];
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _likingIds.remove(item.id));
     }
@@ -309,7 +301,11 @@ class _FeedPageState extends State<FeedPage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
+                          Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: theme.colorScheme.error,
+                          ),
                           const SizedBox(height: 12),
                           Text(message, textAlign: TextAlign.center),
                           const SizedBox(height: 16),
@@ -335,7 +331,9 @@ class _FeedPageState extends State<FeedPage> {
                           const SizedBox(height: 12),
                           Text(
                             'Belum ada aktivitas',
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           const Text(
@@ -361,7 +359,8 @@ class _FeedPageState extends State<FeedPage> {
                 final activities = _filter.apply(baseActivities);
 
                 return ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+                  behavior: ScrollConfiguration.of(context)
+                      .copyWith(overscroll: false),
                   child: RefreshIndicator(
                     color: PungutColors.green,
                     backgroundColor: Colors.white,
@@ -388,7 +387,8 @@ class _FeedPageState extends State<FeedPage> {
                                 : 'Tidak ada aktivitas yang cocok dengan filter.',
                             showReset: _filter.isModified,
                             onReset: () async {
-                              final needRefresh = _filter.scope != _ScopeFilter.all;
+                              final needRefresh =
+                                  _filter.scope != _ScopeFilter.all;
                               setState(() => _filter = const _FeedFilter());
                               if (needRefresh) await _refresh();
                             },
@@ -403,14 +403,18 @@ class _FeedPageState extends State<FeedPage> {
                           onTap: () => _openDetail(item),
                           onToggleLike: () => _toggleLike(item),
                           onShare: () async {
-                            final url = AppConfig.absoluteUrl('/activity/${item.id}/');
+                            final url = AppConfig.absoluteUrl(
+                              '/activity/${item.id}/',
+                            );
                             await Clipboard.setData(
                               ClipboardData(text: '${item.title} - $url'),
                             );
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Tautan aktivitas disalin ke clipboard!'),
+                                content: Text(
+                                  'Tautan aktivitas disalin ke clipboard!',
+                                ),
                               ),
                             );
                           },
@@ -429,10 +433,7 @@ class _FeedPageState extends State<FeedPage> {
 }
 
 class _FeedTopTabs extends StatelessWidget {
-  const _FeedTopTabs({
-    required this.selectedIndex,
-    required this.onSelect,
-  });
+  const _FeedTopTabs({required this.selectedIndex, required this.onSelect});
 
   final int selectedIndex;
   final ValueChanged<int> onSelect;
@@ -459,7 +460,9 @@ class _FeedTopTabs extends StatelessWidget {
           ),
           Expanded(
             child: _FeedTabItem(
-              icon: selectedIndex == 1 ? Icons.thumb_up : Icons.thumb_up_outlined,
+              icon: selectedIndex == 1
+                  ? Icons.thumb_up
+                  : Icons.thumb_up_outlined,
               label: 'Likes',
               selected: selectedIndex == 1,
               onTap: () => onSelect(1),
@@ -558,10 +561,14 @@ class _FeedSubHeader extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: filter.isModified ? PungutColors.softGreen : Colors.white,
+                color: filter.isModified
+                    ? PungutColors.softGreen
+                    : Colors.white,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: filter.isModified ? PungutColors.green : PungutColors.line,
+                  color: filter.isModified
+                      ? PungutColors.green
+                      : PungutColors.line,
                 ),
               ),
               child: Row(
@@ -570,14 +577,18 @@ class _FeedSubHeader extends StatelessWidget {
                   Icon(
                     Icons.tune,
                     size: 14,
-                    color: filter.isModified ? PungutColors.deepGreen : PungutColors.ink,
+                    color: filter.isModified
+                        ? PungutColors.deepGreen
+                        : PungutColors.ink,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     label,
                     style: TextStyle(
                       fontSize: 12,
-                      color: filter.isModified ? PungutColors.deepGreen : PungutColors.ink,
+                      color: filter.isModified
+                          ? PungutColors.deepGreen
+                          : PungutColors.ink,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -592,10 +603,7 @@ class _FeedSubHeader extends StatelessWidget {
 }
 
 class _FilterBottomSheet extends StatefulWidget {
-  const _FilterBottomSheet({
-    required this.initial,
-    required this.isLoggedIn,
-  });
+  const _FilterBottomSheet({required this.initial, required this.isLoggedIn});
 
   final _FeedFilter initial;
   final bool isLoggedIn;
@@ -748,7 +756,10 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
               CheckboxListTile(
                 value: _onlyWithPhoto,
                 onChanged: (v) => setState(() => _onlyWithPhoto = v ?? false),
-                title: const Text('Hanya yang memiliki foto', style: TextStyle(fontSize: 14)),
+                title: const Text(
+                  'Hanya yang memiliki foto',
+                  style: TextStyle(fontSize: 14),
+                ),
                 activeColor: PungutColors.deepGreen,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
@@ -757,7 +768,10 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
               CheckboxListTile(
                 value: _minOneLike,
                 onChanged: (v) => setState(() => _minOneLike = v ?? false),
-                title: const Text('Minimal memiliki 1 suka', style: TextStyle(fontSize: 14)),
+                title: const Text(
+                  'Minimal memiliki 1 suka',
+                  style: TextStyle(fontSize: 14),
+                ),
                 activeColor: PungutColors.deepGreen,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
@@ -771,7 +785,10 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: PungutColors.ink,
                       side: const BorderSide(color: PungutColors.line),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -827,12 +844,19 @@ class _FilteredEmptyState extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
       child: Column(
         children: [
-          const Icon(Icons.filter_alt_off_outlined, size: 48, color: PungutColors.muted),
+          const Icon(
+            Icons.filter_alt_off_outlined,
+            size: 48,
+            color: PungutColors.muted,
+          ),
           const SizedBox(height: 12),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w600, color: PungutColors.ink),
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: PungutColors.ink,
+            ),
           ),
           if (showReset) ...[
             const SizedBox(height: 12),
@@ -916,22 +940,25 @@ class _ActivityCard extends StatelessWidget {
               // Header Penulis
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: const Color(0xFFA7DEC9),
-                    backgroundImage: item.authorAvatarUrl != null
-                        ? NetworkImage(item.authorAvatarUrl!)
-                        : null,
-                    child: item.authorAvatarUrl == null
-                        ? Text(
-                            item.authorInitials,
-                            style: const TextStyle(
-                              color: PungutColors.ink,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          )
-                        : null,
+                  GestureDetector(
+                    onTap: () => openUserProfile(context, item.userId),
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: const Color(0xFFA7DEC9),
+                      backgroundImage: item.authorAvatarUrl != null
+                          ? NetworkImage(item.authorAvatarUrl!)
+                          : null,
+                      child: item.authorAvatarUrl == null
+                          ? Text(
+                              item.authorInitials,
+                              style: const TextStyle(
+                                color: PungutColors.ink,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            )
+                          : null,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -956,7 +983,10 @@ class _ActivityCard extends StatelessWidget {
                   ),
                   if (item.wasteCollected > 0)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: PungutColors.deepGreen,
                         borderRadius: BorderRadius.circular(20),
@@ -993,7 +1023,10 @@ class _ActivityCard extends StatelessWidget {
                         top: 10,
                         left: 10,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: PungutColors.ink.withValues(alpha: 0.85),
                             borderRadius: BorderRadius.circular(20),
@@ -1045,10 +1078,7 @@ class _ActivityCard extends StatelessWidget {
                     icon: Icons.timer_outlined,
                     label: '${item.durationMinutes} menit',
                   ),
-                  _InfoPill(
-                    icon: Icons.place_outlined,
-                    label: item.location,
-                  ),
+                  _InfoPill(icon: Icons.place_outlined, label: item.location),
                   _InfoPill(
                     icon: Icons.group_outlined,
                     label: '${item.volunteersCount} relawan',
@@ -1065,20 +1095,31 @@ class _ActivityCard extends StatelessWidget {
                     onTap: onToggleLike,
                     borderRadius: BorderRadius.circular(20),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
                       child: Row(
                         children: [
                           Icon(
-                            item.isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
+                            item.isLiked
+                                ? Icons.thumb_up
+                                : Icons.thumb_up_outlined,
                             size: 18,
-                            color: item.isLiked ? PungutColors.green : PungutColors.muted,
+                            color: item.isLiked
+                                ? PungutColors.green
+                                : PungutColors.muted,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             '${item.likeCount} suka',
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: item.isLiked ? PungutColors.ink : PungutColors.muted,
-                              fontWeight: item.isLiked ? FontWeight.w600 : FontWeight.normal,
+                              color: item.isLiked
+                                  ? PungutColors.ink
+                                  : PungutColors.muted,
+                              fontWeight: item.isLiked
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
                             ),
                           ),
                         ],
@@ -1090,7 +1131,10 @@ class _ActivityCard extends StatelessWidget {
                     onTap: onTap,
                     borderRadius: BorderRadius.circular(20),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
                       child: Row(
                         children: [
                           const Icon(
@@ -1125,7 +1169,10 @@ class _ActivityCard extends StatelessWidget {
                           SizedBox(width: 4),
                           Text(
                             'Bagikan',
-                            style: TextStyle(fontSize: 12, color: PungutColors.muted),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: PungutColors.muted,
+                            ),
                           ),
                         ],
                       ),

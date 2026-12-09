@@ -44,6 +44,7 @@ class EventActivityItem {
   const EventActivityItem({
     required this.id,
     required this.user,
+    this.userId,
     required this.title,
     required this.durationMinutes,
     required this.description,
@@ -53,6 +54,7 @@ class EventActivityItem {
 
   final int id;
   final String user;
+  final int? userId;
   final String title;
   final int durationMinutes;
   final String description;
@@ -63,12 +65,12 @@ class EventActivityItem {
     return EventActivityItem(
       id: (json['id'] as num?)?.toInt() ?? 0,
       user: json['user']?.toString() ?? 'Relawan',
+      userId: (json['user_id'] as num?)?.toInt(),
       title: json['title']?.toString() ?? 'Aktivitas Clean-Up',
       durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 0,
       description: json['description']?.toString() ?? '',
       date: json['date']?.toString() ?? '',
-      verificationStatus:
-          json['verification_status']?.toString() ?? 'Tercatat',
+      verificationStatus: json['verification_status']?.toString() ?? 'Tercatat',
     );
   }
 }

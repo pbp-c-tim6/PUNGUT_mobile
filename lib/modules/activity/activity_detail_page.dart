@@ -6,6 +6,7 @@ import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../accounts/screens/profile_page.dart';
 import '../accounts/screens/login_page.dart';
 import 'models.dart';
 
@@ -96,9 +97,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
   }
 
   Future<void> _requireLogin() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const LoginPage()));
   }
 
   Future<void> _toggleLike() async {
@@ -110,8 +110,9 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     if (_togglingLike) return;
     setState(() => _togglingLike = true);
     try {
-      final res = await session.api.post('/api/activity/${_item.id}/like/')
-          as Map<String, dynamic>;
+      final res = await session.api.post(
+        '/api/activity/${_item.id}/like/',
+      ) as Map<String, dynamic>;
       if (!mounted) return;
       setState(() {
         _item = _item.copyWith(
@@ -121,9 +122,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _togglingLike = false);
     }
@@ -163,8 +163,9 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       return;
     }
     try {
-      final res = await session.api.post('/api/activity/comments/${comment.id}/like/')
-          as Map<String, dynamic>;
+      final res = await session.api.post(
+        '/api/activity/comments/${comment.id}/like/',
+      ) as Map<String, dynamic>;
       if (!mounted) return;
       final liked = res['liked'] as bool? ?? !comment.isLiked;
       final total = res['total_likes'] as int? ?? comment.likeCount;
@@ -188,9 +189,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -241,9 +241,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _sendingComment = false);
     }
@@ -262,7 +261,9 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD92D20)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFD92D20),
+            ),
             child: const Text('Hapus'),
           ),
         ],
@@ -275,9 +276,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       if (mounted) Navigator.of(context).pop('deleted');
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -305,21 +305,24 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 22,
-                          backgroundColor: const Color(0xFFA7DEC9),
-                          backgroundImage: _item.authorAvatarUrl != null
-                              ? NetworkImage(_item.authorAvatarUrl!)
-                              : null,
-                          child: _item.authorAvatarUrl == null
-                              ? Text(
-                                  _item.authorInitials,
-                                  style: const TextStyle(
-                                    color: PungutColors.ink,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
-                              : null,
+                        GestureDetector(
+                          onTap: () => openUserProfile(context, _item.userId),
+                          child: CircleAvatar(
+                            radius: 22,
+                            backgroundColor: const Color(0xFFA7DEC9),
+                            backgroundImage: _item.authorAvatarUrl != null
+                                ? NetworkImage(_item.authorAvatarUrl!)
+                                : null,
+                            child: _item.authorAvatarUrl == null
+                                ? Text(
+                                    _item.authorInitials,
+                                    style: const TextStyle(
+                                      color: PungutColors.ink,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  )
+                                : null,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -441,19 +444,27 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                     Row(
                       children: [
                         Icon(
-                          _item.isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
+                          _item.isLiked
+                              ? Icons.thumb_up
+                              : Icons.thumb_up_outlined,
                           size: 16,
-                          color: _item.isLiked ? PungutColors.green : PungutColors.muted,
+                          color: _item.isLiked
+                              ? PungutColors.green
+                              : PungutColors.muted,
                         ),
                         const SizedBox(width: 6),
                         Text(
                           '${_item.likeCount} disukai',
-                          style: theme.textTheme.bodySmall?.copyWith(color: PungutColors.muted),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: PungutColors.muted,
+                          ),
                         ),
                         const Spacer(),
                         Text(
                           '${_item.commentCount} komentar · ${_item.viewsCount} dilihat',
-                          style: theme.textTheme.bodySmall?.copyWith(color: PungutColors.muted),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: PungutColors.muted,
+                          ),
                         ),
                       ],
                     ),
@@ -462,7 +473,9 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                       children: [
                         Expanded(
                           child: _ActionPillButton(
-                            icon: _item.isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
+                            icon: _item.isLiked
+                                ? Icons.thumb_up
+                                : Icons.thumb_up_outlined,
                             active: _item.isLiked,
                             tooltip: 'Suka',
                             onTap: _toggleLike,
@@ -554,7 +567,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                                   comment: c,
                                   dateLabel: _formatExactDate(c.createdAt),
                                   onLike: () => _toggleCommentLike(c),
-                                  onReply: () => _startReply(rootId: c.id, target: c),
+                                  onReply: () =>
+                                      _startReply(rootId: c.id, target: c),
                                 ),
                                 if (c.replies.isNotEmpty) ...[
                                   const SizedBox(height: 10),
@@ -563,18 +577,25 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                                     padding: const EdgeInsets.only(left: 14),
                                     decoration: const BoxDecoration(
                                       border: Border(
-                                        left: BorderSide(color: PungutColors.line, width: 1.5),
+                                        left: BorderSide(
+                                          color: PungutColors.line,
+                                          width: 1.5,
+                                        ),
                                       ),
                                     ),
                                     child: Column(
                                       children: [
                                         for (final reply in c.replies)
                                           Padding(
-                                            padding: const EdgeInsets.only(top: 10),
+                                            padding: const EdgeInsets.only(
+                                              top: 10,
+                                            ),
                                             child: _CommentEntry(
                                               comment: reply,
                                               avatarRadius: 14,
-                                              dateLabel: _formatExactDate(reply.createdAt),
+                                              dateLabel: _formatExactDate(
+                                                reply.createdAt,
+                                              ),
                                               onLike: () => _toggleCommentLike(
                                                 reply,
                                                 rootId: c.id,
@@ -643,8 +664,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                               hintText: _replyTargetName != null
                                   ? 'Tulis balasan untuk @$_replyTargetName...'
                                   : (session.isLoggedIn
-                                      ? 'Tulis komentar...'
-                                      : 'Masuk untuk menulis komentar'),
+                                        ? 'Tulis komentar...'
+                                        : 'Masuk untuk menulis komentar'),
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -669,7 +690,11 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Icon(Icons.send, size: 18, color: Colors.white),
+                              : const Icon(
+                                  Icons.send,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
                         ),
                       ],
                     ),
@@ -708,7 +733,11 @@ class _CommentEntry extends StatelessWidget {
         final rest = text.substring(spaceIdx);
         return RichText(
           text: TextSpan(
-            style: const TextStyle(fontSize: 13, color: PungutColors.ink, height: 1.35),
+            style: const TextStyle(
+              fontSize: 13,
+              color: PungutColors.ink,
+              height: 1.35,
+            ),
             children: [
               TextSpan(
                 text: mention,
@@ -725,7 +754,11 @@ class _CommentEntry extends StatelessWidget {
     }
     return Text(
       text,
-      style: const TextStyle(fontSize: 13, color: PungutColors.ink, height: 1.35),
+      style: const TextStyle(
+        fontSize: 13,
+        color: PungutColors.ink,
+        height: 1.35,
+      ),
     );
   }
 
@@ -734,22 +767,27 @@ class _CommentEntry extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: avatarRadius,
-          backgroundColor: const Color(0xFFA7DEC9),
-          backgroundImage: comment.authorAvatarUrl != null
-              ? NetworkImage(comment.authorAvatarUrl!)
-              : null,
-          child: comment.authorAvatarUrl == null
-              ? Text(
-                  comment.authorInitials,
-                  style: TextStyle(
-                    color: PungutColors.ink,
-                    fontSize: avatarRadius * 0.65,
-                    fontWeight: FontWeight.bold,
-                  ),
-                )
-              : null,
+        GestureDetector(
+          onTap: comment.userId == null
+              ? null
+              : () => openUserProfile(context, comment.userId!),
+          child: CircleAvatar(
+            radius: avatarRadius,
+            backgroundColor: const Color(0xFFA7DEC9),
+            backgroundImage: comment.authorAvatarUrl != null
+                ? NetworkImage(comment.authorAvatarUrl!)
+                : null,
+            child: comment.authorAvatarUrl == null
+                ? Text(
+                    comment.authorInitials,
+                    style: TextStyle(
+                      color: PungutColors.ink,
+                      fontSize: avatarRadius * 0.65,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  )
+                : null,
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -770,7 +808,10 @@ class _CommentEntry extends StatelessWidget {
                   ),
                   Text(
                     dateLabel,
-                    style: const TextStyle(fontSize: 11, color: PungutColors.muted),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: PungutColors.muted,
+                    ),
                   ),
                 ],
               ),
@@ -783,7 +824,10 @@ class _CommentEntry extends StatelessWidget {
                     onTap: onLike,
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 2,
+                        horizontal: 2,
+                      ),
                       child: Row(
                         children: [
                           Icon(
@@ -859,10 +903,7 @@ class _ImpactMetric extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFFD2E4DA),
-            fontSize: 11,
-          ),
+          style: const TextStyle(color: Color(0xFFD2E4DA), fontSize: 11),
         ),
       ],
     );
