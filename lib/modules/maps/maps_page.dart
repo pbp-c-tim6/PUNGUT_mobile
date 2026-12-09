@@ -44,6 +44,7 @@ class _MapsPageState extends State<MapsPage> {
   LatLng? _tappedCoordinate;
   String? _tappedAddressName;
   bool _isReverseGeocoding = false;
+  bool _dismissEmptyBanner = false;
 
   static const LatLng _defaultCenter = LatLng(-6.2088, 106.8456); // Jakarta
 
@@ -140,6 +141,7 @@ class _MapsPageState extends State<MapsPage> {
         setState(() {
           _allPoints = points;
           _isLoading = false;
+          _dismissEmptyBanner = false;
         });
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1052,7 +1054,10 @@ class _MapsPageState extends State<MapsPage> {
             ),
 
           // 7. Empty State Banner
-          if (!_isLoading && _errorMessage == null && filtered.isEmpty)
+          if (!_isLoading &&
+              _errorMessage == null &&
+              filtered.isEmpty &&
+              !_dismissEmptyBanner)
             Positioned(
               top: 175,
               left: 24,
@@ -1067,37 +1072,64 @@ class _MapsPageState extends State<MapsPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.location_off_outlined,
-                        size: 36,
-                        color: PungutColors.muted,
+                      Row(
+                        children: [
+                          const Spacer(),
+                          const Icon(
+                            Icons.location_off_outlined,
+                            size: 32,
+                            color: PungutColors.muted,
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () =>
+                                setState(() => _dismissEmptyBanner = true),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Tidak Ada Titik yang Sesuai',
-                        style: TextStyle(
+                      const SizedBox(height: 4),
+                      Text(
+                        _allPoints.isEmpty
+                            ? 'Belum Ada Titik Lokasi'
+                            : 'Tidak Ada Titik yang Sesuai',
+                        style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Coba ubah kata kunci pencarian atau reset filter peta.',
+                      Text(
+                        _allPoints.isEmpty
+                            ? 'Belum ada lokasi tersimpan di server. Ketuk peta atau tekan tombol di bawah untuk menambah titik baru.'
+                            : 'Coba ubah kata kunci pencarian atau reset filter peta.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
                           color: PungutColors.muted,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        onPressed: _resetFilters,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: PungutColors.green,
-                          side: const BorderSide(color: PungutColors.green),
+                      const SizedBox(height: 12),
+                      if (_allPoints.isEmpty)
+                        ElevatedButton.icon(
+                          onPressed: () => _openAddLocationDialog(),
+                          icon: const Icon(Icons.add_location_alt, size: 18),
+                          label: const Text('Tambah Lokasi Pertama'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: PungutColors.green,
+                            foregroundColor: Colors.white,
+                          ),
+                        )
+                      else
+                        OutlinedButton(
+                          onPressed: _resetFilters,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: PungutColors.green,
+                            side: const BorderSide(color: PungutColors.green),
+                          ),
+                          child: const Text('Reset Filter'),
                         ),
-                        child: const Text('Reset Filter'),
-                      ),
                     ],
                   ),
                 ),
