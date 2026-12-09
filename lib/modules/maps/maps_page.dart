@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/page_intro_header.dart';
 import 'models.dart';
 import 'widgets/add_location_dialog.dart';
 import 'widgets/point_detail_sheet.dart';
@@ -545,8 +546,17 @@ class _MapsPageState extends State<MapsPage> {
       appBar: _isSelectionMode
           ? AppBar(title: const Text('Pilih lokasi'))
           : null,
-      body: Stack(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const PageIntroHeader(
+            title: 'Peta',
+            subtitle:
+                'Pantau titik timbulan sampah, temukan kegiatan komunitas di sekitarmu, atau tentukan titik aksi baru.',
+          ),
+          Expanded(
+            child: Stack(
+              children: [
           // 1. Interactive Map Canvas
           FlutterMap(
             mapController: _mapController,
@@ -1195,6 +1205,9 @@ class _MapsPageState extends State<MapsPage> {
                 ),
               ),
             ),
+        ],
+      ),
+          ),
         ],
       ),
     );

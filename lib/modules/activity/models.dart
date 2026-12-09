@@ -57,41 +57,40 @@ class ActivityItem {
   }
 
   factory ActivityItem.fromJson(Map<String, dynamic> json) => ActivityItem(
-        id: json['id'] as int,
-        userId: json['user_id'] as int,
-        authorName: (json['author_name'] as String?)?.isNotEmpty == true
-            ? json['author_name'] as String
-            : (json['author_username'] as String? ?? 'Pengguna'),
-        authorUsername: json['author_username'] as String? ?? 'pengguna',
-        authorAvatarUrl: json['author_avatar_url'] as String?,
-        title: (json['title'] as String?)?.isNotEmpty == true
-            ? json['title'] as String
-            : 'Aktivitas clean-up',
-        description: (json['description'] as String?) ?? '',
-        location: (json['location'] as String?)?.isNotEmpty == true
-            ? json['location'] as String
-            : 'Greenway Trail',
-        durationMinutes: json['duration_minutes'] as int? ?? 0,
-        wasteCollected: (json['waste_collected'] as num?)?.toDouble() ?? 0.0,
-        volunteersCount: json['volunteers_count'] as int? ?? 1,
-        distanceCovered: (json['distance_covered'] as num?)?.toDouble() ?? 0.0,
-        wasteCategory: json['waste_category'] as String? ?? 'mixed',
-        categoryLabel: json['category_label'] as String? ?? 'Campuran',
-        photoUrl: json['photo_url'] as String?,
-        viewsCount: json['views_count'] as int? ?? 0,
-        verificationStatus: json['verification_status'] as String? ?? 'not_required',
-        eventTitle: json['event_title'] as String?,
-        likeCount: json['like_count'] as int? ?? 0,
-        commentCount: json['comment_count'] as int? ?? 0,
-        isLiked: json['is_liked'] as bool? ?? false,
-        createdAt: DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
-      );
+    id: json['id'] as int,
+    userId: json['user_id'] as int,
+    authorName: (json['author_name'] as String?)?.isNotEmpty == true
+        ? json['author_name'] as String
+        : (json['author_username'] as String? ?? 'Pengguna'),
+    authorUsername: json['author_username'] as String? ?? 'pengguna',
+    authorAvatarUrl: json['author_avatar_url'] as String?,
+    title: (json['title'] as String?)?.isNotEmpty == true
+        ? json['title'] as String
+        : 'Aktivitas clean-up',
+    description: (json['description'] as String?) ?? '',
+    location: (json['location'] as String?)?.isNotEmpty == true
+        ? json['location'] as String
+        : 'Greenway Trail',
+    durationMinutes: json['duration_minutes'] as int? ?? 0,
+    wasteCollected: (json['waste_collected'] as num?)?.toDouble() ?? 0.0,
+    volunteersCount: json['volunteers_count'] as int? ?? 1,
+    distanceCovered: (json['distance_covered'] as num?)?.toDouble() ?? 0.0,
+    wasteCategory: json['waste_category'] as String? ?? 'mixed',
+    categoryLabel: json['category_label'] as String? ?? 'Campuran',
+    photoUrl: json['photo_url'] as String?,
+    viewsCount: json['views_count'] as int? ?? 0,
+    verificationStatus:
+        json['verification_status'] as String? ?? 'not_required',
+    eventTitle: json['event_title'] as String?,
+    likeCount: json['like_count'] as int? ?? 0,
+    commentCount: json['comment_count'] as int? ?? 0,
+    isLiked: json['is_liked'] as bool? ?? false,
+    createdAt:
+        DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ??
+        DateTime.now(),
+  );
 
-  ActivityItem copyWith({
-    int? likeCount,
-    int? commentCount,
-    bool? isLiked,
-  }) {
+  ActivityItem copyWith({int? likeCount, int? commentCount, bool? isLiked}) {
     return ActivityItem(
       id: id,
       userId: userId,
@@ -127,6 +126,7 @@ class CommentItem {
     required this.authorName,
     required this.authorUsername,
     required this.authorAvatarUrl,
+    this.userId,
     required this.content,
     this.likeCount = 0,
     this.isLiked = false,
@@ -140,6 +140,7 @@ class CommentItem {
   final String authorName;
   final String authorUsername;
   final String? authorAvatarUrl;
+  final int? userId;
   final String content;
   final int likeCount;
   final bool isLiked;
@@ -164,6 +165,7 @@ class CommentItem {
       authorName: authorName,
       authorUsername: authorUsername,
       authorAvatarUrl: authorAvatarUrl,
+      userId: userId,
       content: content,
       likeCount: likeCount ?? this.likeCount,
       isLiked: isLiked ?? this.isLiked,
@@ -173,21 +175,24 @@ class CommentItem {
   }
 
   factory CommentItem.fromJson(Map<String, dynamic> json) => CommentItem(
-        id: json['id'] as int,
-        activityId: json['activity'] as int,
-        parentId: json['parent'] as int?,
-        authorName: (json['author_name'] as String?)?.isNotEmpty == true
-            ? json['author_name'] as String
-            : (json['author_username'] as String? ?? 'Pengguna'),
-        authorUsername: json['author_username'] as String? ?? 'pengguna',
-        authorAvatarUrl: json['author_avatar_url'] as String?,
-        content: (json['content'] as String?) ?? '',
-        likeCount: json['like_count'] as int? ?? 0,
-        isLiked: json['is_liked'] as bool? ?? false,
-        replies: [
-          for (final r in (json['replies'] as List<dynamic>? ?? const []))
-            CommentItem.fromJson(r as Map<String, dynamic>),
-        ],
-        createdAt: DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
-      );
+    id: json['id'] as int,
+    activityId: json['activity'] as int,
+    parentId: json['parent'] as int?,
+    authorName: (json['author_name'] as String?)?.isNotEmpty == true
+        ? json['author_name'] as String
+        : (json['author_username'] as String? ?? 'Pengguna'),
+    authorUsername: json['author_username'] as String? ?? 'pengguna',
+    authorAvatarUrl: json['author_avatar_url'] as String?,
+    userId: ((json['user_id'] ?? json['author_id']) as num?)?.toInt(),
+    content: (json['content'] as String?) ?? '',
+    likeCount: json['like_count'] as int? ?? 0,
+    isLiked: json['is_liked'] as bool? ?? false,
+    replies: [
+      for (final r in (json['replies'] as List<dynamic>? ?? const []))
+        CommentItem.fromJson(r as Map<String, dynamic>),
+    ],
+    createdAt:
+        DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ??
+        DateTime.now(),
+  );
 }

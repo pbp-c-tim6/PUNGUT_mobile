@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/page_intro_header.dart';
+import '../accounts/screens/profile_page.dart';
 import 'admin_dashboard_page.dart';
 import 'badges_page.dart';
 import 'dashboard_page.dart';
@@ -39,12 +41,14 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
       _error = null;
     });
     try {
-      final json = await context
-          .read<Session>()
-          .api
-          .get('/api/gamification/leaderboard/', query: {'period': _period});
+      final json = await context.read<Session>().api.get(
+        '/api/gamification/leaderboard/',
+        query: {'period': _period},
+      );
       if (!mounted || request != _latestRequest) return;
-      setState(() => _data = Leaderboard.fromJson(json as Map<String, dynamic>));
+      setState(
+        () => _data = Leaderboard.fromJson(json as Map<String, dynamic>),
+      );
     } on ApiException catch (e) {
       if (!mounted || request != _latestRequest) return;
       setState(() => _error = e.message);
@@ -76,12 +80,19 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          const PageIntroHeader(
+            title: 'Peringkat',
+            subtitle:
+                'Apresiasi relawan dan komunitas paling aktif dalam aksi bersih lingkungan.',
+            padding: EdgeInsets.fromLTRB(0, 0, 0, 6),
+          ),
           if (loggedIn) ...[
             OutlinedButton.icon(
-              onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const DashboardPage())),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const DashboardPage())),
               icon: const Icon(Icons.insights_outlined),
               label: const Text('Dashboard Saya'),
             ),
@@ -89,15 +100,16 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
           ],
           if (context.select<Session, bool>((s) => s.isAdmin)) ...[
             OutlinedButton.icon(
-              onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const AdminDashboardPage())),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
+              ),
               icon: const Icon(Icons.admin_panel_settings_outlined),
               label: const Text('Dashboard Admin'),
             ),
             const SizedBox(height: 12),
           ],
           const _HeaderCard(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           // Sama seperti tab di web; Lencana hanya untuk user yang login (API-nya butuh login).
           if (loggedIn) ...[
             SegmentedButton<String>(
@@ -109,7 +121,9 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
               showSelectedIcon: false,
               onSelectionChanged: (s) {
                 if (s.first == 'badges') {
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BadgesPage()));
+                  Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const BadgesPage()));
                 }
               },
             ),
@@ -125,7 +139,9 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                   label: Text(e.value),
                   selected: _period == e.key,
                   showCheckmark: false,
-                  shape: const StadiumBorder(side: BorderSide(color: PungutColors.line)),
+                  shape: const StadiumBorder(
+                    side: BorderSide(color: PungutColors.line),
+                  ),
                   selectedColor: PungutColors.deepGreen,
                   backgroundColor: PungutColors.softGreen,
                   labelStyle: TextStyle(
@@ -151,18 +167,23 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   }
 
   void _showScoringInfo() => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Cara kerja penilaian'),
-          content: const Text(
-            // Teksnya sama dengan penjelasan di situs web.
-            'Poin dihitung dari bobot sampah (kg) pada laporan clean-up yang diverifikasi '
-            'admin dan aktivitas event yang diverifikasi penyelenggara. Setiap 1 kg '
-            'bernilai 1 poin, dibulatkan ke bawah.',
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup'))],
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Cara kerja penilaian'),
+      content: const Text(
+        // Teksnya sama dengan penjelasan di situs web.
+        'Poin dihitung dari bobot sampah (kg) pada laporan clean-up yang diverifikasi '
+        'admin dan aktivitas event yang diverifikasi penyelenggara. Setiap 1 kg '
+        'bernilai 1 poin, dibulatkan ke bawah.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Tutup'),
         ),
-      );
+      ],
+    ),
+  );
 
   List<Widget> _content(int? myId) {
     if (_loading && _data?.period != _period) {
@@ -178,7 +199,10 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         _Message(
           icon: Icons.cloud_off_outlined,
           text: _error!,
-          action: FilledButton(onPressed: _load, child: const Text('Coba lagi')),
+          action: FilledButton(
+            onPressed: _load,
+            child: const Text('Coba lagi'),
+          ),
         ),
       ];
     }
@@ -217,21 +241,14 @@ class _HeaderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Papan Peringkat Komunitas', style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 4),
-              const Text(
-                'Apresiasi relawan dan komunitas paling aktif dalam aksi bersih lingkungan.',
-                style: TextStyle(color: PungutColors.green),
-              ),
-            ],
-          ),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Text(
+        'Papan Peringkat Komunitas',
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+    ),
+  );
 }
 
 /// Podium 3 besar: juara 1 di tengah, 2 di kiri, 3 di kanan (seperti di Figma).
@@ -248,7 +265,10 @@ class _Podium extends StatelessWidget {
   ];
 
   // Turunan hijau tema (bukan warna baru): hijau 28% di atas putih.
-  static final _step2 = Color.alphaBlend(PungutColors.green.withValues(alpha: 0.28), Colors.white);
+  static final _step2 = Color.alphaBlend(
+    PungutColors.green.withValues(alpha: 0.28),
+    Colors.white,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -262,15 +282,20 @@ class _Podium extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              CircleAvatar(
-                radius: radius,
-                backgroundColor: index == 0 ? PungutColors.deepGreen : PungutColors.softGreen,
-                foregroundImage: avatar != null ? NetworkImage(avatar) : null,
-                child: Text(
-                  entry.initials,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: index == 0 ? Colors.white : PungutColors.green,
+              GestureDetector(
+                onTap: () => openUserProfile(context, entry.userId),
+                child: CircleAvatar(
+                  radius: radius,
+                  backgroundColor: index == 0
+                      ? PungutColors.deepGreen
+                      : PungutColors.softGreen,
+                  foregroundImage: avatar != null ? NetworkImage(avatar) : null,
+                  child: Text(
+                    entry.initials,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: index == 0 ? Colors.white : PungutColors.green,
+                    ),
                   ),
                 ),
               ),
@@ -279,7 +304,10 @@ class _Podium extends StatelessWidget {
                 entry.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
               Text(
                 '${entry.points} pts · ${entry.impactKg.toStringAsFixed(2)} kg',
@@ -292,11 +320,17 @@ class _Podium extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(8),
+                  ),
                 ),
                 child: Text(
                   '${entry.rank}',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: numberColor),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: numberColor,
+                  ),
                 ),
               ),
             ],
@@ -312,7 +346,10 @@ class _Podium extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             for (final index in const [1, 0, 2])
-              if (index < entries.length) column(index) else const Expanded(child: SizedBox()),
+              if (index < entries.length)
+                column(index)
+              else
+                const Expanded(child: SizedBox()),
           ],
         ),
       ),
@@ -328,13 +365,16 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget stat(String value, String label) => Expanded(
-          child: Column(
-            children: [
-              Text(value, style: Theme.of(context).textTheme.titleLarge),
-              Text(label, style: const TextStyle(color: PungutColors.muted, fontSize: 12)),
-            ],
+      child: Column(
+        children: [
+          Text(value, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            label,
+            style: const TextStyle(color: PungutColors.muted, fontSize: 12),
           ),
-        );
+        ],
+      ),
+    );
 
     return Card(
       color: PungutColors.softGreen,
@@ -343,7 +383,10 @@ class _SummaryCard extends StatelessWidget {
         child: Row(
           children: [
             stat('${data.participantCount}', 'Relawan aktif'),
-            stat('${data.totalWasteKg.toStringAsFixed(1)} kg', 'Sampah terkelola'),
+            stat(
+              '${data.totalWasteKg.toStringAsFixed(1)} kg',
+              'Sampah terkelola',
+            ),
             stat('${data.totalPoints}', 'Total poin'),
           ],
         ),
@@ -385,15 +428,23 @@ class _LeaderRow extends StatelessWidget {
                 ),
               ),
             ),
-            CircleAvatar(
-              backgroundColor: PungutColors.softGreen,
-              foregroundImage: avatar != null ? NetworkImage(avatar) : null,
-              child: Text(entry.initials, style: const TextStyle(color: PungutColors.green)),
+            GestureDetector(
+              onTap: () => openUserProfile(context, entry.userId),
+              child: CircleAvatar(
+                backgroundColor: PungutColors.softGreen,
+                foregroundImage: avatar != null ? NetworkImage(avatar) : null,
+                child: Text(
+                  entry.initials,
+                  style: const TextStyle(color: PungutColors.green),
+                ),
+              ),
             ),
           ],
         ),
         title: Text(entry.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('${entry.cleanups} cleanups · ${entry.impactKg.toStringAsFixed(2)} kg'),
+        subtitle: Text(
+          '${entry.cleanups} cleanups · ${entry.impactKg.toStringAsFixed(2)} kg',
+        ),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,

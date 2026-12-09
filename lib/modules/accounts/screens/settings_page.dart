@@ -7,6 +7,7 @@ import '../../../core/theme.dart';
 import '../services/accounts_service.dart';
 import 'account_navigation_bar.dart';
 import 'edit_profile_page.dart';
+import 'profile_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, this.onNavigate});
@@ -120,26 +121,31 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: const Color(0xFFE6EFE4),
+                GestureDetector(
+                  onTap: user == null
+                      ? null
+                      : () => openUserProfile(context, user.id),
                   child: CircleAvatar(
-                    radius: 26,
-                    backgroundColor: const Color(0xFF91CEBB),
-                    child:
-                        _profilePictureUrl == null ||
-                            _profilePictureUrl!.isEmpty
-                        ? _AccountInitial(initial: initial)
-                        : ClipOval(
-                            child: Image.network(
-                              _profilePictureUrl!,
-                              width: 52,
-                              height: 52,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  _AccountInitial(initial: initial),
+                    radius: 30,
+                    backgroundColor: const Color(0xFFE6EFE4),
+                    child: CircleAvatar(
+                      radius: 26,
+                      backgroundColor: const Color(0xFF91CEBB),
+                      child:
+                          _profilePictureUrl == null ||
+                              _profilePictureUrl!.isEmpty
+                          ? _AccountInitial(initial: initial)
+                          : ClipOval(
+                              child: Image.network(
+                                _profilePictureUrl!,
+                                width: 52,
+                                height: 52,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    _AccountInitial(initial: initial),
+                              ),
                             ),
-                          ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),

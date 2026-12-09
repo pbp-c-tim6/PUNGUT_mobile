@@ -11,41 +11,44 @@ import 'package:pungut/core/theme.dart';
 import 'package:pungut/modules/activity/feed_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-http.Response jsonResponse(Object body, [int status = 200]) => http.Response.bytes(
+http.Response jsonResponse(Object body, [int status = 200]) =>
+    http.Response.bytes(
       utf8.encode(jsonEncode(body)),
       status,
       headers: {'content-type': 'application/json'},
     );
 
 List<Map<String, dynamic>> mockActivitiesJson() => [
-      {
-        'id': 1,
-        'user_id': 10,
-        'author_name': 'Kevin Ryan',
-        'author_username': 'kevin',
-        'author_avatar_url': null,
-        'title': 'Bersih Pantai Ancol',
-        'description': 'Mengumpulkan sampah plastik di sepanjang pantai.',
-        'location': 'Pantai Ancol',
-        'duration_minutes': 60,
-        'waste_collected': 4.5,
-        'volunteers_count': 3,
-        'distance_covered': 1.5,
-        'waste_category': 'plastic',
-        'category_label': 'Plastik',
-        'photo_url': null,
-        'views_count': 12,
-        'verification_status': 'not_required',
-        'event_title': null,
-        'like_count': 5,
-        'comment_count': 2,
-        'is_liked': true,
-        'created_at': DateTime.now().toIso8601String(),
-      },
-    ];
+  {
+    'id': 1,
+    'user_id': 10,
+    'author_name': 'Kevin Ryan',
+    'author_username': 'kevin',
+    'author_avatar_url': null,
+    'title': 'Bersih Pantai Ancol',
+    'description': 'Mengumpulkan sampah plastik di sepanjang pantai.',
+    'location': 'Pantai Ancol',
+    'duration_minutes': 60,
+    'waste_collected': 4.5,
+    'volunteers_count': 3,
+    'distance_covered': 1.5,
+    'waste_category': 'plastic',
+    'category_label': 'Plastik',
+    'photo_url': null,
+    'views_count': 12,
+    'verification_status': 'not_required',
+    'event_title': null,
+    'like_count': 5,
+    'comment_count': 2,
+    'is_liked': true,
+    'created_at': DateTime.now().toIso8601String(),
+  },
+];
 
 Widget wrap(Widget child, http.Client client) {
-  final session = Session(api: ApiClient(tokenProvider: () => 'token_dummy', client: client));
+  final session = Session(
+    api: ApiClient(tokenProvider: () => 'token_dummy', client: client),
+  );
   return ChangeNotifierProvider.value(
     value: session,
     child: MaterialApp(theme: buildPungutTheme(), home: child),
@@ -73,7 +76,43 @@ void main() {
     expect(find.text('2 komentar'), findsOneWidget);
   });
 
-  testWidgets('FeedPage menampilkan status kosong saat tidak ada aktivitas', (tester) async {
+  testWidgets('mengetuk avatar feed membuka profil pemilik aktivitas', (
+    tester,
+  ) async {
+    final requestedPaths = <String>[];
+    final client = MockClient((req) async {
+      requestedPaths.add(req.url.path);
+      if (req.url.path == '/api/activity/') {
+        return jsonResponse(mockActivitiesJson());
+      }
+      if (req.url.path == '/api/accounts/profile/10/') {
+        return jsonResponse({
+          'id': 10,
+          'username': 'kevin',
+          'display_name': 'Kevin Ryan',
+          'bio': 'Relawan',
+          'follower_count': 0,
+          'following_count': 0,
+        });
+      }
+      if (req.url.path == '/api/activity/users/10/') {
+        return jsonResponse([]);
+      }
+      return jsonResponse({'detail': 'Not found'}, 404);
+    });
+
+    await tester.pumpWidget(wrap(const FeedPage(), client));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CircleAvatar).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kevin Ryan'), findsWidgets);
+    expect(requestedPaths, contains('/api/accounts/profile/10/'));
+  });
+
+  testWidgets('FeedPage menampilkan status kosong saat tidak ada aktivitas', (
+    tester,
+  ) async {
     final client = MockClient((req) async {
       return jsonResponse([]);
     });
@@ -85,7 +124,9 @@ void main() {
     expect(find.textContaining('Jadilah relawan pertama'), findsOneWidget);
   });
 
-  testWidgets('FeedPage menampilkan pesan error dan tombol coba lagi', (tester) async {
+  testWidgets('FeedPage menampilkan pesan error dan tombol coba lagi', (
+    tester,
+  ) async {
     var calls = 0;
     final client = MockClient((req) async {
       calls++;

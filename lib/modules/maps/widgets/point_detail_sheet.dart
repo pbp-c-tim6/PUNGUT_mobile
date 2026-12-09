@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config.dart';
 import '../../../core/session.dart';
 import '../../../core/theme.dart';
+import '../../accounts/screens/profile_page.dart';
 import '../models.dart';
 
 class PointDetailSheet extends StatefulWidget {
@@ -70,7 +71,10 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
     }
   }
 
-  Future<void> _openGoogleMaps(BuildContext context, {bool directions = false}) async {
+  Future<void> _openGoogleMaps(
+    BuildContext context, {
+    bool directions = false,
+  }) async {
     final lat = widget.point.latitude;
     final lng = widget.point.longitude;
     final uri = Uri.parse(
@@ -117,7 +121,9 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
 
     final bgColor = isEvent ? const Color(0xFFF2F7F3) : const Color(0xFFFFF8E8);
     final borderColor = isEvent ? PungutColors.line : const Color(0xFFEEE6C9);
-    final titleColor = isEvent ? PungutColors.deepGreen : const Color(0xFF8A621C);
+    final titleColor = isEvent
+        ? PungutColors.deepGreen
+        : const Color(0xFF8A621C);
 
     return Container(
       width: double.infinity,
@@ -163,7 +169,9 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                isEvent ? 'Submit log aktivitas' : 'Inisiasi aksi event di sini',
+                isEvent
+                    ? 'Submit log aktivitas'
+                    : 'Inisiasi aksi event di sini',
                 style: const TextStyle(fontSize: 12, color: PungutColors.ink),
               ),
               Text(
@@ -238,15 +246,20 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      radius: 16,
-                      backgroundColor: PungutColors.softGreen,
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: PungutColors.green,
+                    GestureDetector(
+                      onTap: a.userId == null
+                          ? null
+                          : () => openUserProfile(context, a.userId!),
+                      child: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: PungutColors.softGreen,
+                        child: Text(
+                          initial,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: PungutColors.green,
+                          ),
                         ),
                       ),
                     ),
@@ -351,7 +364,10 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: point.markerColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
@@ -362,7 +378,11 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(point.markerIcon, size: 16, color: point.markerColor),
+                        Icon(
+                          point.markerIcon,
+                          size: 16,
+                          color: point.markerColor,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           point.type.label,
@@ -487,7 +507,10 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
               ],
 
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: PungutColors.background,
                   borderRadius: BorderRadius.circular(10),
