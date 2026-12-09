@@ -9,7 +9,7 @@
 | Repositori web (Django) | https://github.com/pbp-c-tim6/PUNGUT- |
 | Desain Figma | [Desain PUNGUT di Figma](https://www.figma.com/design/3KRhqR1P4zh8yblqcFtfuv/Pungut?node-id=0-1&t=OXg5jleUHtNtvnci-1) |
 | Tautan APK | [Unduh APK terbaru (GitHub Releases)](https://github.com/pbp-c-tim6/PUNGUT_mobile/releases/latest) |
-| Video promosi (bonus) | _Tidak dibuat_ |
+| Video promosi (bonus) | [Video promosi PUNGUT di Instagram](https://www.instagram.com/reel/DgvAEk6B55g/) |
 
 ---
 
