@@ -8,8 +8,8 @@
 | Situs web (PWS) | https://muhammad-sabri51-pungut.pws.cs.ui.ac.id |
 | Repositori web (Django) | https://github.com/pbp-c-tim6/PUNGUT- |
 | Desain Figma | [Desain PUNGUT di Figma](https://www.figma.com/design/3KRhqR1P4zh8yblqcFtfuv/Pungut?node-id=0-1&t=OXg5jleUHtNtvnci-1) |
-| Tautan APK | _Menyusul (akan diisi setelah APK dirilis di GitHub Releases dan Bitrise)_ |
-| Video promosi (bonus) | _Menyusul_ |
+| Tautan APK | [Unduh APK terbaru (GitHub Releases)](https://github.com/pbp-c-tim6/PUNGUT_mobile/releases/latest) |
+| Video promosi (bonus) | _Tidak dibuat_ |
 
 ---
 
@@ -27,7 +27,7 @@
 
 ## 2. Deskripsi Aplikasi
 
-**PUNGUT** adalah platform komunitas yang membantu pengguna menemukan, melaporkan, dan mengorganisir kegiatan *clean-up* lingkungan. Pengguna dapat membuat *event*, mengajak orang lain bergabung, melaporkan lokasi kotor, mencatat aktivitas dan kontribusi, serta melihat perkembangan lewat poin, *badges*, *leaderboard*, dan *streak*.
+**PUNGUT** adalah platform komunitas yang membantu pengguna menemukan, melaporkan, dan mengorganisir kegiatan *clean-up* lingkungan. Pengguna dapat membuat *event*, mengajak orang lain bergabung, melaporkan lokasi kotor, mencatat aktivitas dan kontribusi, serta melihat perkembangan lewat poin, lencana, *leaderboard*, dan *streak*.
 
 **PUNGUT Mobile** membawa fitur tersebut ke perangkat bergerak. Aplikasi ini **tidak menyimpan data sendiri**: semua data tetap berada di situs web Django yang sudah dibuat di Proyek Tengah Semester, lalu diambil dan dikirim lewat *web service* Django REST Framework. Data yang diubah di situs web akan langsung terlihat di aplikasi, dan sebaliknya.
 
@@ -55,34 +55,37 @@ Setiap anggota mengerjakan **satu modul**: endpoint DRF di proyek Django, serta 
 2. **Event Management & Location Report (Michelle)**: daftar dan detail *event* clean-up, serta laporan lokasi kotor.
 3. **Maps & Interactive Location (Adinda)**: titik laporan dan *event* aktif di peta, dengan filter status dan kategori sampah.
 4. **Activity Tracking & Community Feed (Kevin)**: *feed* aktivitas publik, pencatatan aktivitas, *like*, dan komentar.
-5. **Gamifikasi, Analytics & System Administration (Sabri)**: *leaderboard*, *badges*, *streak*, notifikasi, dan dashboard admin.
+5. **Gamifikasi, Analytics & System Administration (Sabri)**: *leaderboard*, lencana, *streak*, notifikasi, Dashboard Saya, serta dashboard admin (moderasi laporan dan kelola user).
 
 ### Status endpoint API
 
-Semua endpoint berada di bawah `/api/` pada proyek Django. Pembaruan terakhir: 23 November 2026.
+Semua endpoint berada di bawah `/api/` pada proyek Django dan **sudah berjalan di PWS**. Pembaruan terakhir: 9 Desember 2026.
 
-> ✅ berarti endpoint sudah ada di `main` dan berjalan di server lokal. **Versi PWS masih menunggu deploy.**
-
-| Modul | Endpoint | Metode | Akses | Status |
-| --- | --- | --- | --- | --- |
-| Bersama | `/api/` | GET | Publik | ✅ Berjalan |
-| Bersama | `/api/auth/token/` | POST | Publik | ✅ Berjalan (login, balikan token) |
-| Bersama | `/api/auth/logout/` | POST | Login | ✅ Berjalan |
-| Bersama | `/api/auth/me/` | GET | Login | ✅ Berjalan |
-| 1 | `/api/auth/register/` | POST | Publik | 🚧 Dikerjakan |
-| 1 | `/api/accounts/...` (profil) | GET, PATCH | Login | 🚧 Dikerjakan |
-| 2 | `/api/events/...` | GET, POST | Publik / Login | 🚧 Dikerjakan |
-| 3 | `/api/maps/locations/` | GET, POST | Publik | ✅ Berjalan |
-| 4 | `/api/activity/` | GET | Publik | ✅ Berjalan |
-| 4 | `/api/activity/create/` | POST | Login | 🚧 Dikerjakan |
-| 4 | `/api/activity/<id>/` | GET | Publik | 🚧 Dikerjakan |
-| 4 | `/api/activity/<id>/like/` | POST | Login | 🚧 Dikerjakan |
-| 4 | `/api/activity/<id>/comments/` | GET, POST | Publik / Login | 🚧 Dikerjakan |
-| 5 | `/api/gamification/leaderboard/?period=month\|all\|neighborhood` | GET | Publik | ✅ Berjalan |
-| 5 | `/api/gamification/notifications/?filter=...` | GET | Login | ✅ Berjalan |
-| 5 | `/api/gamification/notifications/<id>/read/` | POST | Login | ✅ Berjalan |
-| 5 | `/api/gamification/notifications/read-all/` | POST | Login | ✅ Berjalan |
-| 5 | `/api/gamification/badges/`, `/me/` (dashboard saya), `/admin/...` | GET, POST | Login / Admin | 🚧 Dikerjakan |
+| Modul | Endpoint | Metode | Akses |
+| --- | --- | --- | --- |
+| Bersama | `/api/` | GET | Publik |
+| Bersama | `/api/auth/token/` (login, balikan token) | POST | Publik |
+| Bersama | `/api/auth/logout/`, `/api/auth/me/` | POST, GET | Login |
+| 1 | `/api/accounts/register/` | POST | Publik |
+| 1 | `/api/accounts/profile/`, `/profile/<id>/` | GET, PATCH | Publik / pemilik profil |
+| 1 | `/api/accounts/profile/<id>/followers/`, `/following/`, `/follow/` | GET, POST | Publik / Login |
+| 1 | `/api/accounts/settings/`, `/settings/password/` | GET, PATCH, POST | Login |
+| 2 | `/api/events/`, `/api/events/<id>/` | GET, POST, PATCH, DELETE | Publik / pembuat *event* |
+| 2 | `/api/events/mine/`, `/<id>/join/`, `/<id>/cancel-join/`, `/<id>/<aksi>/` | GET, POST | Login |
+| 2 | `/api/events/<id>/comments/`, `/comments/<id>/like/` | GET, POST | Publik / Login |
+| 2 | `/api/events/reports/`, `/reports/<id>/`, `/reports/stats/` | GET, POST, PATCH, DELETE | Publik / pelapor |
+| 2 | `/api/events/users/<id>/` | GET | Publik |
+| 3 | `/api/maps/locations/` | GET, POST | Publik |
+| 4 | `/api/activity/`, `/api/activity/<id>/` | GET, DELETE | Publik / pemilik |
+| 4 | `/api/activity/create/` | POST | Login |
+| 4 | `/api/activity/<id>/like/`, `/<id>/comments/`, `/comments/<id>/like/` | GET, POST | Publik / Login |
+| 4 | `/api/activity/users/<id>/` | GET | Publik |
+| 5 | `/api/gamification/leaderboard/?period=month\|all\|neighborhood` | GET | Publik |
+| 5 | `/api/gamification/badges/`, `/me/` (Dashboard Saya) | GET | Login |
+| 5 | `/api/gamification/users/<id>/badges/` | GET | Publik |
+| 5 | `/api/gamification/notifications/`, `/<id>/read/`, `/read-all/` | GET, POST | Login |
+| 5 | `/api/gamification/admin/summary/`, `/admin/moderation/`, `/admin/moderation/<id>/<keputusan>/` | GET, POST | Admin |
+| 5 | `/api/gamification/admin/users/`, `/admin/users/<id>/toggle-active/` | GET, POST | Admin |
 
 > Tabel ini diperbarui oleh masing-masing PIC setiap ada endpoint baru yang di-*merge*.
 
@@ -90,14 +93,15 @@ Semua endpoint berada di bawah `/api/` pada proyek Django. Pembaruan terakhir: 2
 
 | Halaman | Modul | Keterangan |
 | --- | --- | --- |
-| Masuk, Daftar, Profil | 1 | Login, profil pengguna, tombol keluar. Form registrasi sudah ada dan menunggu endpoint |
-| Event | 2 | Halaman modul (dalam pengerjaan) |
-| Peta | 3 | Halaman modul (dalam pengerjaan) |
-| Feed | 4 | Halaman feed aktivitas sudah terhubung ke API dan berjalan |
-| Peringkat | 5 | Leaderboard dengan pilihan periode (bulan ini, semua, lingkungan) dan ringkasan total, data langsung dari API |
+| Masuk, Daftar, Profil, Edit Profil, Pengaturan | 1 | Login, registrasi, profil dengan *follow*, tab aktivitas dan *event* pengguna, unggah foto profil, ubah password |
+| Event, Detail Event, Form Event, Laporan Lokasi | 2 | Jelajahi dan cari *event*, buat dan kelola *event*, bergabung, komentar, serta laporan lokasi kotor dengan pemilih lokasi |
+| Peta | 3 | Peta interaktif titik laporan dan *event*, filter kategori, pencarian lokasi, pilihan *layer*, dan tambah lokasi |
+| Aktivitas | 4 | *Feed* aktivitas (Home dan Likes), detail, buat aktivitas dengan foto, *like*, komentar, dan balasan |
+| Peringkat, Lencana, Dashboard Saya | 5 | *Leaderboard* per periode (bulan ini, semua, lingkungan) dengan podium, daftar lencana, serta ringkasan poin dan *streak* pribadi |
 | Notifikasi | 5 | Daftar notifikasi dengan filter, tandai dibaca satu per satu atau sekaligus |
+| Dashboard Admin, Moderasi Laporan, Kelola User | 5 | Ringkasan platform, verifikasi laporan, serta blokir dan aktifkan kembali akun (khusus admin) |
 
-Navigasi utama memakai **bottom navigation bar** dengan lima tab: Feed, Event, Peta, Peringkat, dan Profil. Ikon lonceng untuk Notifikasi muncul di *app bar* setelah pengguna login.
+Navigasi utama memakai **bottom navigation bar** dengan lima tab: Aktivitas, Event, Peta, Peringkat, dan Profil. Ikon lonceng untuk Notifikasi muncul di *app bar* setelah pengguna login.
 
 ---
 
@@ -106,10 +110,10 @@ Navigasi utama memakai **bottom navigation bar** dengan lima tab: Feed, Event, P
 | Peran | Hak akses |
 | --- | --- |
 | **Guest** (belum login) | Melihat daftar dan detail *event*, aktivitas publik, peta, dan *leaderboard*. |
-| **User / Volunteer** (sudah login) | Semua akses Guest, ditambah: bergabung atau membatalkan keikutsertaan *event*, membuat *event* dan laporan lokasi, mencatat aktivitas, *like* dan komentar, menerima notifikasi, serta memperoleh poin dan *badges*. Pembuat *event* otomatis menjadi penyelenggara, jadi tidak ada peran khusus *organizer*. |
+| **User / Volunteer** (sudah login) | Semua akses Guest, ditambah: bergabung atau membatalkan keikutsertaan *event*, membuat *event* dan laporan lokasi, mencatat aktivitas, *like* dan komentar, menerima notifikasi, serta memperoleh poin dan lencana. Pembuat *event* otomatis menjadi penyelenggara, jadi tidak ada peran khusus *organizer*. |
 | **Admin** | Mengelola pengguna (*ban* dan *unban*), moderasi laporan dan konten, serta melihat dashboard ringkasan platform. |
 
-Aplikasi mengenali peran dari data user yang dikirim server saat login (`is_admin`), dan saat ini menampilkannya di halaman profil. Menu admin sedang dikerjakan.
+Aplikasi mengenali peran dari data user yang dikirim server saat login (`is_admin`). Jika pengguna adalah admin, tombol **Dashboard Admin** muncul di tab Peringkat. Dari sana admin bisa memoderasi laporan serta memblokir dan mengaktifkan kembali akun. Server tetap memeriksa hak admin di setiap endpoint admin.
 
 ---
 
@@ -153,6 +157,7 @@ Flutter  Leaderboard.fromJson() → setState() → daftar peringkat tampil
 
 - Login memakai token, dan akun yang di-*ban* tidak bisa masuk.
 - Endpoint notifikasi wajib login, dan pengguna hanya bisa mengakses notifikasinya sendiri.
+- Endpoint admin hanya bisa diakses akun staf (`IsAdminUser`). Admin tidak bisa memblokir dirinya sendiri, superuser, atau sesama staf.
 - Aturan akses endpoint modul lain mengikuti implementasi masing-masing PIC.
 - CORS hanya aktif untuk path `/api/`.
 
@@ -245,7 +250,7 @@ Tim menggunakan alat bantu AI sebagai *coding assistant*. Detail penggunaan, bat
 
 **Alat yang digunakan:** Claude Code (Anthropic) di VS Code.
 
-**Jenis bantuan:** menyusun kerangka aplikasi Flutter bersama (navigasi, klien API, sesi login, tema), termasuk halaman awal tiap modul serta file `api_urls.py` kosong di tiap app Django. AI juga menulis endpoint DRF dan halaman Flutter untuk *leaderboard* dan notifikasi, *unit test* Django dan Flutter, serta membantu menelusuri *error*.
+**Jenis bantuan:** menyusun kerangka aplikasi Flutter bersama (navigasi, klien API, sesi login, tema), termasuk halaman awal tiap modul serta file `api_urls.py` kosong di tiap app Django. AI juga menulis endpoint DRF dan halaman Flutter modul 5 (Peringkat, Lencana, Dashboard Saya, Notifikasi, Dashboard Admin, Moderasi Laporan, Kelola User), *unit test* Django dan Flutter, menyamakan teks dan tampilan aplikasi dengan situs web, mengaudit keamanan kedua repo sebelum pengumpulan, serta membantu menelusuri *error*.
 
 **Batasan yang ditetapkan developer:** AI boleh mengubah file tetapi tidak boleh melakukan *commit* atau *push*. *Commit*, *push*, dan *pull request* modul 5 dilakukan oleh developer pada *branch* terpisah. Setelah kerangka bersama selesai, AI hanya mengubah file modul 5 dan file bersama yang diminta developer.
 
