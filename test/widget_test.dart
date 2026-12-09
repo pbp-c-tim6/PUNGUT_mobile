@@ -10,8 +10,9 @@ import 'package:pungut/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Session dengan server palsu, supaya test tidak butuh internet.
-Session fakeSession() {
+Session fakeSession([List<http.Request>? requests]) {
   final client = MockClient((request) async {
+    requests?.add(request);
     if (request.url.path == '/api/auth/token/') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (body['password'] != 'benar') {
@@ -36,6 +37,119 @@ Session fakeSession() {
       );
     }
     if (request.url.path == '/api/auth/logout/') return http.Response('', 204);
+    if (request.url.path == '/api/accounts/settings/' &&
+        request.method == 'GET') {
+      return http.Response(
+        jsonEncode({'is_private': false, 'notify_event_activity': true}),
+        200,
+      );
+    }
+    if (request.url.path == '/api/accounts/settings/' &&
+        request.method == 'PATCH') {
+      return http.Response(request.body, 200);
+    }
+    if (request.url.path == '/api/accounts/profile/1/') {
+      return http.Response(
+        jsonEncode({
+          'id': 1,
+          'username': 'budi',
+          'display_name': 'Budi',
+          'bio': 'Suka membersihkan taman.',
+          'follower_count': 3,
+          'following_count': 2,
+          'profile_picture_url': 'https://example.com/profile-picture.png',
+        }),
+        200,
+      );
+    }
+    if (request.url.path == '/api/accounts/profile/1/followers/') {
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 2,
+            'username': 'ana',
+            'display_name': 'Ana',
+            'profile_picture_url': null,
+          },
+        ]),
+        200,
+      );
+    }
+    if (request.url.path == '/api/activity/users/1/') {
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 11,
+            'user_id': 1,
+            'author_name': 'Budi',
+            'author_username': 'budi',
+            'title': 'Bersihkan taman',
+            'description': 'Memungut sampah di taman.',
+            'location': 'Taman kota',
+            'duration_minutes': 45,
+            'waste_collected': 2.5,
+            'volunteers_count': 1,
+            'distance_covered': 1.0,
+            'waste_category': 'mixed',
+            'category_label': 'Campuran',
+            'views_count': 0,
+            'verification_status': 'verified',
+            'like_count': 0,
+            'comment_count': 0,
+            'is_liked': false,
+            'created_at': '2026-12-08T10:00:00Z',
+          },
+        ]),
+        200,
+      );
+    }
+    if (request.url.path == '/api/events/users/1/') {
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 4,
+            'title': 'Aksi bersih sungai',
+            'description': 'Bersih-bersih bersama.',
+            'creator_name': 'Budi',
+            'location_name': 'Sungai Ciliwung',
+            'event_date': '2026-12-20T08:00:00Z',
+            'status': 'published',
+            'lifecycle_status': 'upcoming',
+          },
+        ]),
+        200,
+      );
+    }
+    if (request.url.path == '/api/gamification/users/1/badges/') {
+      return http.Response(
+        jsonEncode({
+          'earned_count': 1,
+          'total_count': 1,
+          'next_badge': null,
+          'streak': {
+            'current': 2,
+            'building': 2,
+            'longest': 2,
+            'min_weeks': 1,
+            'active_this_week': true,
+            'stage_label': 'Pemula',
+            'next_label': 'Aktif',
+            'weeks_to_next': 0,
+          },
+          'results': [
+            {
+              'name': 'Penjaga Taman',
+              'description': 'Selesaikan aktivitas pertama.',
+              'target': 1,
+              'current': 1,
+              'unit': 'aktivitas',
+              'earned': true,
+            },
+          ],
+        }),
+        200,
+      );
+    }
     return http.Response(jsonEncode({'detail': 'Not found.'}), 404);
   });
   return Session(
@@ -62,7 +176,8 @@ void main() {
   });
 
   testWidgets('login lalu logout dari tab Profil', (tester) async {
-    await tester.pumpWidget(PungutApp(session: fakeSession()));
+    final requests = <http.Request>[];
+    await tester.pumpWidget(PungutApp(session: fakeSession(requests)));
 
     await tester.tap(find.text('Profil').last);
     await tester.pumpAndSettle();
@@ -92,10 +207,84 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Budi'), findsOneWidget);
+    expect(find.text('Suka membersihkan taman.'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Bersihkan taman'), findsOneWidget);
+    expect(find.text('2.5 kg'), findsOneWidget);
+
+    await tester.tap(find.text('Ubah banner'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah banner profil'), findsOneWidget);
+    expect(find.text('Pilih foto dari galeri'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Event').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Aksi bersih sungai'), findsOneWidget);
+
+    await tester.tap(find.text('Lencana'));
+    await tester.pumpAndSettle();
+    expect(find.text('Penjaga Taman'), findsOneWidget);
+    await tester.tap(find.text('Aktivitas'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pengikut').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Mengikuti'), findsOneWidget);
+    expect(find.text('Ana'), findsOneWidget);
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
     expect(find.byTooltip('Pengaturan'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Pengaturan'));
     await tester.pumpAndSettle();
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is NetworkImage &&
+            (widget.image as NetworkImage).url ==
+                'https://example.com/profile-picture.png',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Privasi'));
+    await tester.tap(find.text('Privasi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(
+      requests.any(
+        (request) =>
+            request.url.path == '/api/accounts/settings/' &&
+            request.method == 'PATCH' &&
+            jsonDecode(request.body)['is_private'] == true,
+      ),
+      isTrue,
+    );
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Notifikasi'));
+    await tester.tap(find.text('Notifikasi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(
+      requests.any(
+        (request) =>
+            request.url.path == '/api/accounts/settings/' &&
+            request.method == 'PATCH' &&
+            jsonDecode(request.body)['notify_event_activity'] == false,
+      ),
+      isTrue,
+    );
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+
     await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keluar dari akun'));
@@ -103,5 +292,69 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Kamu belum masuk'), findsOneWidget);
+  });
+
+  testWidgets('registrasi memakai accounts endpoint lalu login', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path == '/api/accounts/register/') {
+        return http.Response(
+          jsonEncode({'id': 2, 'username': 'ana', 'display_name': 'Ana'}),
+          201,
+        );
+      }
+      if (request.url.path == '/api/auth/token/') {
+        return http.Response(
+          jsonEncode({
+            'token': 'registered-token',
+            'user': {
+              'id': 2,
+              'username': 'ana',
+              'display_name': 'Ana',
+              'is_admin': false,
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'detail': 'Not found.'}), 404);
+    });
+    final session = Session(
+      api: ApiClient(tokenProvider: () => null, client: client),
+    );
+    await tester.pumpWidget(PungutApp(session: session));
+
+    await tester.tap(find.text('Profil').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Daftar'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Ana');
+    await tester.enterText(find.byType(TextFormField).at(1), 'ana');
+    await tester.enterText(find.byType(TextFormField).at(2), 'password123');
+    await tester.enterText(find.byType(TextFormField).at(3), 'password123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Daftar'));
+    await tester.pumpAndSettle();
+
+    final registrationRequests = requests
+        .where(
+          (request) =>
+              request.url.path == '/api/accounts/register/' ||
+              request.url.path == '/api/auth/token/',
+        )
+        .toList();
+    expect(registrationRequests.map((request) => request.url.path), [
+      '/api/accounts/register/',
+      '/api/auth/token/',
+    ]);
+    expect(jsonDecode(registrationRequests.first.body), {
+      'username': 'ana',
+      'password': 'password123',
+      'display_name': 'Ana',
+    });
+    expect(session.user?.username, 'ana');
   });
 }

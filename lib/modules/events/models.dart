@@ -31,7 +31,8 @@ class CleanupEvent {
       locationName: _readText(json['location_name']),
       eventDate: _readDate(json['event_date']),
       quota: _readInt(json['quota']),
-      organizer: _readText(json['organizer']),
+      organizer:
+          _readText(json['creator_name']) ?? _readText(json['organizer']),
       categoryLabel:
           _readText(json['category_label']) ?? _readText(json['category']),
       lifecycleStatusLabel:
