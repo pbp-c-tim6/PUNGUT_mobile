@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/session.dart';
+import '../services/accounts_service.dart';
 import '../../../widgets/pungut_logo.dart';
 
 /// Modul 1 - Registrasi akun.
@@ -42,12 +43,13 @@ class _RegisterPageState extends State<RegisterPage> {
     });
 
     try {
-      await context.read<Session>().register(
+      final session = context.read<Session>();
+      await AccountsService(session.api).register(
         username: _username.text.trim(),
         password: _password.text,
-        passwordConfirmation: _passwordConfirmation.text,
         displayName: _displayName.text.trim(),
       );
+      await session.login(_username.text.trim(), _password.text);
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       setState(() => _error = e.message);

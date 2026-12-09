@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
 import '../../../core/api_client.dart';
 
 /// Client for the endpoints defined by Django's accounts API.
@@ -15,17 +19,23 @@ class AccountsService {
   Future<Map<String, dynamic>> register({
     required String username,
     required String password,
-    required String passwordConfirmation,
+    String? email,
+    String? firstName,
+    String? lastName,
     String? displayName,
+    String? bio,
   }) async {
     final response = await _api.post(
       '${_basePath}register/',
       body: {
         'username': username,
         'password': password,
-        'password_confirmation': passwordConfirmation,
+        if (email != null && email.isNotEmpty) 'email': email,
+        if (firstName != null && firstName.isNotEmpty) 'first_name': firstName,
+        if (lastName != null && lastName.isNotEmpty) 'last_name': lastName,
         if (displayName != null && displayName.isNotEmpty)
           'display_name': displayName,
+        if (bio != null && bio.isNotEmpty) 'bio': bio,
       },
     );
     return _asMap(response, 'register');
@@ -52,12 +62,58 @@ class AccountsService {
     return _asMap(response, 'profile');
   }
 
+  Future<List<Map<String, dynamic>>> getFollowers(int userId) async =>
+      _asList(await _api.get('${_profilePath(userId)}followers/'), 'followers');
+
+  Future<List<Map<String, dynamic>>> getUserActivities(int userId) async =>
+      _asList(
+        await _api.get('/api/activity/users/$userId/'),
+        'user activities',
+      );
+
+  Future<List<Map<String, dynamic>>> getUserEvents(int userId) async =>
+      _asList(await _api.get('/api/events/users/$userId/'), 'user events');
+
+  Future<Map<String, dynamic>> getUserBadges(int userId) async => _asMap(
+    await _api.get('/api/gamification/users/$userId/badges/'),
+    'user badges',
+  );
+
   /// Partially updates the signed-in user's profile.
   Future<Map<String, dynamic>> updateProfile(
     int userId, {
     required Map<String, Object?> fields,
+    Uint8List? profilePictureBytes,
+    String? profilePictureFilename,
   }) async {
-    final response = await _api.patch(_profilePath(userId), body: fields);
+    final path = _profilePath(userId);
+    final Object? response;
+    if (profilePictureBytes == null) {
+      response = await _api.patch(path, body: fields);
+    } else {
+      if (profilePictureFilename == null || profilePictureFilename.isEmpty) {
+        throw ArgumentError.value(
+          profilePictureFilename,
+          'profilePictureFilename',
+          'A filename is required when uploading a profile picture.',
+        );
+      }
+      response = await _api.multipart(
+        path,
+        method: 'PATCH',
+        fields: {
+          for (final entry in fields.entries)
+            if (entry.value != null) entry.key: entry.value.toString(),
+        },
+        files: [
+          http.MultipartFile.fromBytes(
+            'profile_picture',
+            profilePictureBytes,
+            filename: profilePictureFilename,
+          ),
+        ],
+      );
+    }
     return _asMap(response, 'updated profile');
   }
 
@@ -102,15 +158,13 @@ class AccountsService {
   }
 
   /// Changes the signed-in user's password.
-  ///
-  /// Field names are delegated to the Django serializer as they are not
-  /// specified in the accounts API view contract.
   Future<Map<String, dynamic>> changePassword({
-    required Map<String, Object?> fields,
+    required String oldPassword,
+    required String newPassword,
   }) async {
     final response = await _api.post(
       '${_basePath}settings/password/',
-      body: fields,
+      body: {'old_password': oldPassword, 'new_password': newPassword},
     );
     return _asMap(response, 'password change result');
   }
@@ -122,6 +176,18 @@ class AccountsService {
       throw FormatException('Expected a JSON object for $responseName.');
     }
     return Map<String, dynamic>.from(value);
+  }
+
+  List<Map<String, dynamic>> _asList(Object? value, String responseName) {
+    final Object? rows;
+    if (value is List) {
+      rows = value;
+    } else if (value is Map && value['results'] is List) {
+      rows = value['results'];
+    } else {
+      throw FormatException('Expected a JSON list for $responseName.');
+    }
+    return [for (final row in rows as List) _asMap(row, '$responseName item')];
   }
 }
 

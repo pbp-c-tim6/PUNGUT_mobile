@@ -84,6 +84,20 @@ class Session extends ChangeNotifier {
     }
   }
 
+  /// Memperbarui data ringkas yang ditampilkan aplikasi setelah profil berubah.
+  Future<void> updateCurrentUser({required String displayName}) async {
+    final user = _user;
+    if (user == null) return;
+    _user = CurrentUser(
+      id: user.id,
+      username: user.username,
+      displayName: displayName,
+      isAdmin: user.isAdmin,
+    );
+    await _save();
+    notifyListeners();
+  }
+
   /// Melempar [ApiException] kalau username/password salah.
   Future<void> login(String username, String password) async {
     final data = await api.post(

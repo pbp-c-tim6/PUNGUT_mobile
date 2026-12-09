@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/api_client.dart';
 import '../../../core/session.dart';
 import '../../../core/theme.dart';
+import '../services/accounts_service.dart';
 import 'account_navigation_bar.dart';
 import 'edit_profile_page.dart';
 
@@ -18,6 +20,45 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   bool _activityVisible = true;
   bool _notificationsEnabled = true;
+  String? _profilePictureUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSettings());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadProfilePicture());
+  }
+
+  Future<void> _loadSettings() async {
+    final session = context.read<Session>();
+    if (!session.isLoggedIn) return;
+    try {
+      final settings = await AccountsService(session.api).getSettings();
+      if (!mounted) return;
+      setState(() {
+        _activityVisible = !(settings['is_private'] as bool? ?? false);
+        _notificationsEnabled =
+            settings['notify_event_activity'] as bool? ?? _notificationsEnabled;
+      });
+    } on ApiException {
+      // Keep the UI usable if account settings cannot be loaded.
+    }
+  }
+
+  Future<void> _loadProfilePicture() async {
+    final session = context.read<Session>();
+    final userId = session.user?.id;
+    if (userId == null) return;
+    try {
+      final profile = await AccountsService(session.api).getProfile(userId);
+      if (!mounted) return;
+      setState(() {
+        _profilePictureUrl = profile['profile_picture_url'] as String?;
+      });
+    } on ApiException {
+      // Keep the initials avatar if profile data cannot be loaded.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,14 +126,20 @@ class _SettingsPageState extends State<SettingsPage> {
                   child: CircleAvatar(
                     radius: 26,
                     backgroundColor: const Color(0xFF91CEBB),
-                    child: Text(
-                      initial,
-                      style: const TextStyle(
-                        color: PungutColors.ink,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    child:
+                        _profilePictureUrl == null ||
+                            _profilePictureUrl!.isEmpty
+                        ? _AccountInitial(initial: initial)
+                        : ClipOval(
+                            child: Image.network(
+                              _profilePictureUrl!,
+                              width: 52,
+                              height: 52,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  _AccountInitial(initial: initial),
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -146,14 +193,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: 'Nama, foto, dan bio kamu',
                   onTap: user == null
                       ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => EditProfilePage(
-                              user: user,
-                              onNavigate: widget.onNavigate,
+                      : () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => EditProfilePage(
+                                user: user,
+                                onNavigate: widget.onNavigate,
+                              ),
                             ),
-                          ),
-                        ),
+                          );
+                          if (mounted) _loadProfilePicture();
+                        },
                 ),
                 const _SettingsDivider(),
                 _SettingsRow(
@@ -172,8 +222,24 @@ class _SettingsPageState extends State<SettingsPage> {
                     title: 'Privasi',
                     label: 'Tampilkan aktivitas di profil publik',
                     value: _activityVisible,
-                    onChanged: (value) =>
-                        setState(() => _activityVisible = value),
+                    onChanged: (value) async {
+                      final session = context.read<Session>();
+                      final messenger = ScaffoldMessenger.of(context);
+                      try {
+                        await AccountsService(session.api)
+                            .updateSettings(fields: {'is_private': !value});
+                        if (!mounted) return false;
+                        setState(() => _activityVisible = value);
+                        return true;
+                      } on ApiException catch (e) {
+                        if (mounted) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(e.message)),
+                          );
+                        }
+                        return false;
+                      }
+                    },
                   ),
                 ),
                 const _SettingsDivider(),
@@ -186,8 +252,25 @@ class _SettingsPageState extends State<SettingsPage> {
                     title: 'Notifikasi',
                     label: 'Terima notifikasi aktivitas',
                     value: _notificationsEnabled,
-                    onChanged: (value) =>
-                        setState(() => _notificationsEnabled = value),
+                    onChanged: (value) async {
+                      final session = context.read<Session>();
+                      final messenger = ScaffoldMessenger.of(context);
+                      try {
+                        await AccountsService(session.api).updateSettings(
+                          fields: {'notify_event_activity': value},
+                        );
+                        if (!mounted) return false;
+                        setState(() => _notificationsEnabled = value);
+                        return true;
+                      } on ApiException catch (e) {
+                        if (mounted) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(e.message)),
+                          );
+                        }
+                        return false;
+                      }
+                    },
                   ),
                 ),
               ],
@@ -262,17 +345,146 @@ class _SettingsPageState extends State<SettingsPage> {
         content: Text(
           user == null
               ? 'Masuk untuk melihat informasi akun.'
-              : 'Username: @${user.username}\n'
-                    'Perubahan kata sandi belum tersedia di aplikasi.',
+              : 'Username: @${user.username}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Tutup'),
           ),
+          if (user != null)
+            FilledButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _showChangePasswordDialog();
+              },
+              child: const Text('Ubah kata sandi'),
+            ),
         ],
       ),
     );
+  }
+
+  Future<void> _showChangePasswordDialog() async {
+    final formKey = GlobalKey<FormState>();
+    final oldPassword = TextEditingController();
+    final newPassword = TextEditingController();
+    final confirmation = TextEditingController();
+    var loading = false;
+    String? error;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Ubah kata sandi'),
+          content: Form(
+            key: formKey,
+            child: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: oldPassword,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Kata sandi lama',
+                      ),
+                      validator: (value) => value == null || value.isEmpty
+                          ? 'Kata sandi lama wajib diisi'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: newPassword,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Kata sandi baru',
+                      ),
+                      validator: (value) => value == null || value.isEmpty
+                          ? 'Kata sandi baru wajib diisi'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: confirmation,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Ulangi kata sandi baru',
+                      ),
+                      validator: (value) => value != newPassword.text
+                          ? 'Konfirmasi kata sandi tidak cocok'
+                          : null,
+                    ),
+                    if (error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: loading
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: loading
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDialogState(() {
+                        loading = true;
+                        error = null;
+                      });
+                      try {
+                        final session = dialogContext.read<Session>();
+                        await AccountsService(session.api).changePassword(
+                          oldPassword: oldPassword.text,
+                          newPassword: newPassword.text,
+                        );
+                        if (!dialogContext.mounted) return;
+                        Navigator.of(dialogContext).pop();
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Kata sandi berhasil diubah.'),
+                          ),
+                        );
+                      } on ApiException catch (e) {
+                        setDialogState(() {
+                          loading = false;
+                          error = e.message;
+                        });
+                      }
+                    },
+              child: loading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    oldPassword.dispose();
+    newPassword.dispose();
+    confirmation.dispose();
   }
 
   Future<void> _showPreferenceDialog(
@@ -280,8 +492,9 @@ class _SettingsPageState extends State<SettingsPage> {
     required String title,
     required String label,
     required bool value,
-    required ValueChanged<bool> onChanged,
+    required Future<bool> Function(bool) onChanged,
   }) async {
+    var changing = false;
     await showDialog<void>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -291,10 +504,17 @@ class _SettingsPageState extends State<SettingsPage> {
             contentPadding: EdgeInsets.zero,
             title: Text(label),
             value: value,
-            onChanged: (newValue) {
-              onChanged(newValue);
-              setDialogState(() => value = newValue);
-            },
+            onChanged: changing
+                ? null
+                : (newValue) async {
+                    setDialogState(() => changing = true);
+                    final updated = await onChanged(newValue);
+                    if (!context.mounted) return;
+                    setDialogState(() {
+                      if (updated) value = newValue;
+                      changing = false;
+                    });
+                  },
           ),
           actions: [
             TextButton(
@@ -332,6 +552,22 @@ class _SettingsPageState extends State<SettingsPage> {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
+}
+
+class _AccountInitial extends StatelessWidget {
+  const _AccountInitial({required this.initial});
+
+  final String initial;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    initial,
+    style: const TextStyle(
+      color: PungutColors.ink,
+      fontSize: 21,
+      fontWeight: FontWeight.w700,
+    ),
+  );
 }
 
 class _SettingsRow extends StatelessWidget {
