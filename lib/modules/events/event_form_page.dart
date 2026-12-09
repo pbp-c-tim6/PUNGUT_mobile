@@ -7,9 +7,9 @@ import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../maps/maps_page.dart';
 import 'event_ui.dart';
 import 'image_upload_service.dart';
-import 'location_picker_page.dart';
 import 'models.dart';
 
 class EventFormPage extends StatefulWidget {
@@ -118,22 +118,22 @@ class _EventFormPageState extends State<EventFormPage> {
   }
 
   Future<void> _pickLocation() async {
-    final selection = await Navigator.of(context).push<LocationSelection>(
+    final selection = await Navigator.of(context).push<MapLocationSelection>(
       MaterialPageRoute(
-        builder: (_) => LocationPickerPage(
-          initialLatitude: double.tryParse(_latitude.text.trim()),
-          initialLongitude: double.tryParse(_longitude.text.trim()),
-          initialName: _location.text.trim(),
+        builder: (mapContext) => MapsPage(
+          onLocationSelected: (selection) =>
+              Navigator.of(mapContext).pop<MapLocationSelection>(selection),
         ),
       ),
     );
     if (selection == null || !mounted) return;
     setState(() {
-      _location.text = selection.name.isNotEmpty
-          ? selection.name
+      final name = selection.name?.trim();
+      _location.text = name?.isNotEmpty == true
+          ? name!
           : 'Titik lokasi terpilih';
-      _latitude.text = selection.latitude.toStringAsFixed(6);
-      _longitude.text = selection.longitude.toStringAsFixed(6);
+      _latitude.text = selection.latitude.toString();
+      _longitude.text = selection.longitude.toString();
     });
   }
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -8,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:pungut/core/api_client.dart';
 import 'package:pungut/core/session.dart';
 import 'package:pungut/core/theme.dart';
+import 'package:pungut/modules/events/location_picker_page.dart';
 import 'package:pungut/modules/maps/maps_page.dart';
 import 'package:pungut/modules/maps/models.dart';
 import 'package:pungut/modules/maps/widgets/add_location_dialog.dart';
@@ -109,7 +111,7 @@ void main() {
               'description': 'Pusat Jakarta',
               'latitude': -6.175392,
               'longitude': 106.827153,
-            }
+            },
           ]);
         }
         if (req.url.path == '/api/events/') {
@@ -122,7 +124,7 @@ void main() {
               'longitude': 106.83,
               'category': 'beach',
               'category_display': 'Pantai',
-            }
+            },
           ]);
         }
         if (req.url.path == '/api/events/reports/') {
@@ -134,7 +136,7 @@ void main() {
               'latitude': -6.23,
               'longitude': 106.85,
               'cleanup_status': 'cleaned',
-            }
+            },
           ]);
         }
         return _jsonResponse([], 404);
@@ -150,24 +152,109 @@ void main() {
       expect(find.text('Tersimpan: '), findsOneWidget);
       expect(find.text('Tambah Lokasi'), findsOneWidget);
       expect(find.text('Belum Ada Titik Lokasi'), findsNothing);
+
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      final tileLayer = map.children.whereType<TileLayer>().single;
+      expect(
+        tileLayer.tileProvider.headers['User-Agent'],
+        'flutter_map (com.pungut.pungut)',
+      );
+      expect(
+        map.children.whereType<MarkerLayer>().single.markers,
+        hasLength(3),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Event Clean-Up'));
+      await tester.pump();
+      final filteredMap = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      expect(
+        filteredMap.children.whereType<MarkerLayer>().single.markers,
+        hasLength(1),
+      );
+
+      await tester.tap(find.byTooltip('Ganti Tampilan Peta'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Pilih Tampilan Peta'), findsOneWidget);
+      expect(find.byType(ListTile), findsNWidgets(3));
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Esri Street Map (Modern)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final updatedMap = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      expect(
+        updatedMap.children.whereType<TileLayer>().single.urlTemplate,
+        MapTileLayerStyle.esriStreets.urlTemplate,
+      );
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('menampilkan pesan Belum Ada Titik Lokasi saat database kosong',
-        (tester) async {
-      final client = MockClient((req) async {
+    testWidgets('mode pemilihan mengembalikan koordinat marker API', (
+      tester,
+    ) async {
+      final client = MockClient((request) async {
+        if (request.url.path == '/api/maps/locations/') {
+          return _jsonResponse([
+            {
+              'id': 1,
+              'name': 'Taman Monas',
+              'description': 'Area hijau pusat kota',
+              'latitude': -6.175392,
+              'longitude': 106.827153,
+            },
+          ]);
+        }
         return _jsonResponse([]);
       });
+      MapLocationSelection? selection;
 
-      await tester.pumpWidget(_wrap(const MapsPage(), client));
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _wrap(
+          MapsPage(onLocationSelected: (point) => selection = point),
+          client,
+        ),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Belum Ada Titik Lokasi'), findsOneWidget);
-      expect(find.text('Tambah Lokasi Pertama'), findsOneWidget);
+      expect(find.text('Pilih lokasi'), findsOneWidget);
+      expect(find.text('Tambah Lokasi'), findsNothing);
+      expect(find.byIcon(Icons.location_on_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.location_on_rounded));
+      await tester.pump();
+
+      expect(selection?.latitude, -6.175392);
+      expect(selection?.longitude, 106.827153);
+      expect(selection?.name, 'Taman Monas');
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('menampilkan pesan filter kosong saat pencarian tidak cocok',
-        (tester) async {
+    testWidgets(
+      'menampilkan pesan Belum Ada Titik Lokasi saat database kosong',
+      (tester) async {
+        final client = MockClient((req) async {
+          return _jsonResponse([]);
+        });
+
+        await tester.pumpWidget(_wrap(const MapsPage(), client));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(find.text('Belum Ada Titik Lokasi'), findsOneWidget);
+        expect(find.text('Tambah Lokasi Pertama'), findsOneWidget);
+      },
+    );
+
+    testWidgets('menampilkan pesan filter kosong saat pencarian tidak cocok', (
+      tester,
+    ) async {
       final client = MockClient((req) async {
         if (req.url.path == '/api/maps/locations/') {
           return _jsonResponse([
@@ -177,7 +264,7 @@ void main() {
               'description': 'Jakarta Pusat',
               'latitude': -6.175392,
               'longitude': 106.827153,
-            }
+            },
           ]);
         }
         return _jsonResponse([]);
@@ -195,9 +282,24 @@ void main() {
     });
   });
 
+  testWidgets('pemilih lokasi memakai headers tile mutable di Android', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: buildPungutTheme(), home: const LocationPickerPage()),
+    );
+    await tester.pump();
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    final tileLayer = map.children.whereType<TileLayer>().single;
+    expect(tileLayer.tileProvider.headers['User-Agent'], 'PUNGUT Mobile/1.0');
+    expect(tester.takeException(), isNull);
+  });
+
   group('PointDetailSheet & AddLocationDialog Tests', () {
-    testWidgets('PointDetailSheet memuat aktivitas event & estimasi poin',
-        (tester) async {
+    testWidgets('PointDetailSheet memuat aktivitas event & estimasi poin', (
+      tester,
+    ) async {
       final client = MockClient((req) async {
         if (req.url.path == '/maps/events/10/activities/') {
           return _jsonResponse({
@@ -212,7 +314,7 @@ void main() {
                 'description': 'Bersih-bersih area barat',
                 'date': '09 Dec 2026',
                 'verification_status': 'Terverifikasi',
-              }
+              },
             ],
           });
         }
@@ -246,8 +348,9 @@ void main() {
       expect(find.text('Pungut sampah plastik'), findsOneWidget);
     });
 
-    testWidgets('AddLocationDialog mengirim POST /api/maps/locations/',
-        (tester) async {
+    testWidgets('AddLocationDialog mengirim POST /api/maps/locations/', (
+      tester,
+    ) async {
       Map<String, dynamic>? postedBody;
       final client = MockClient((req) async {
         if (req.method == 'POST' && req.url.path == '/api/maps/locations/') {

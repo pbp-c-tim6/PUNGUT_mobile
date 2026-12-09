@@ -15,8 +15,16 @@ import 'models.dart';
 import 'widgets/add_location_dialog.dart';
 import 'widgets/point_detail_sheet.dart';
 
+typedef MapLocationSelection = ({
+  double latitude,
+  double longitude,
+  String? name,
+});
+
 class MapsPage extends StatefulWidget {
-  const MapsPage({super.key});
+  const MapsPage({super.key, this.onLocationSelected});
+
+  final ValueChanged<MapLocationSelection>? onLocationSelected;
 
   @override
   State<MapsPage> createState() => _MapsPageState();
@@ -25,6 +33,9 @@ class MapsPage extends StatefulWidget {
 class _MapsPageState extends State<MapsPage> {
   final MapController _mapController = MapController();
   final TextEditingController _searchController = TextEditingController();
+  final NetworkTileProvider _tileProvider = NetworkTileProvider(
+    headers: <String, String>{},
+  );
 
   List<MapPoint> _allPoints = [];
   bool _isLoading = true;
@@ -48,6 +59,8 @@ class _MapsPageState extends State<MapsPage> {
   bool _dismissEmptyBanner = false;
 
   static const LatLng _defaultCenter = LatLng(-6.2088, 106.8456); // Jakarta
+
+  bool get _isSelectionMode => widget.onLocationSelected != null;
 
   static const List<MapEntry<String, String>> _categoryOptions = [
     MapEntry('beach', 'Pantai'),
@@ -291,7 +304,9 @@ class _MapsPageState extends State<MapsPage> {
         _fitAllMarkers();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Daerah atau titik "$trimmed" tidak ditemukan.')),
+          SnackBar(
+            content: Text('Daerah atau titik "$trimmed" tidak ditemukan.'),
+          ),
         );
       }
     } catch (_) {
@@ -358,6 +373,17 @@ class _MapsPageState extends State<MapsPage> {
   }
 
   void _onMarkerTapped(MapPoint point) {
+    final onLocationSelected = widget.onLocationSelected;
+    if (onLocationSelected != null) {
+      final locationName = point.locationName?.trim();
+      onLocationSelected((
+        latitude: point.latitude,
+        longitude: point.longitude,
+        name: locationName?.isNotEmpty == true ? locationName : point.title,
+      ));
+      return;
+    }
+
     setState(() {
       _tappedCoordinate = null;
       _tappedAddressName = null;
@@ -385,12 +411,31 @@ class _MapsPageState extends State<MapsPage> {
     _reverseGeocode(point);
   }
 
+  void _confirmTappedLocation() {
+    final point = _tappedCoordinate;
+    final onLocationSelected = widget.onLocationSelected;
+    if (point == null || onLocationSelected == null) return;
+
+    final locationName = _isReverseGeocoding
+        ? null
+        : _tappedAddressName?.trim();
+    final address = locationName?.startsWith('Titik Koordinat (') == true
+        ? null
+        : locationName;
+    onLocationSelected((
+      latitude: point.latitude,
+      longitude: point.longitude,
+      name: address?.isNotEmpty == true ? address : null,
+    ));
+  }
+
   Future<void> _openAddLocationDialog({
     String? initialName,
     double? initialLat,
     double? initialLng,
   }) async {
-    final resolvedName = initialName ??
+    final resolvedName =
+        initialName ??
         (_tappedCoordinate != null && !_isReverseGeocoding
             ? _tappedAddressName
             : null);
@@ -460,27 +505,30 @@ class _MapsPageState extends State<MapsPage> {
                 ),
                 const SizedBox(height: 10),
                 for (final style in MapTileLayerStyle.values)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      _tileStyle == style
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_off,
-                      color: PungutColors.green,
-                    ),
-                    title: Text(
-                      style.label,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                  Material(
+                    color: Colors.transparent,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        _tileStyle == style
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_off,
+                        color: PungutColors.green,
                       ),
+                      title: Text(
+                        style.label,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTap: () {
+                        setState(() {
+                          _tileStyle = style;
+                        });
+                        Navigator.of(ctx).pop();
+                      },
                     ),
-                    onTap: () {
-                      setState(() {
-                        _tileStyle = style;
-                      });
-                      Navigator.of(ctx).pop();
-                    },
                   ),
               ],
             ),
@@ -495,6 +543,9 @@ class _MapsPageState extends State<MapsPage> {
     final filtered = _filteredPoints;
 
     return Scaffold(
+      appBar: _isSelectionMode
+          ? AppBar(title: const Text('Pilih lokasi'))
+          : null,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -517,6 +568,7 @@ class _MapsPageState extends State<MapsPage> {
             children: [
               TileLayer(
                 urlTemplate: _tileStyle.urlTemplate,
+                tileProvider: _tileProvider,
                 userAgentPackageName: 'com.pungut.pungut',
               ),
 
@@ -558,10 +610,12 @@ class _MapsPageState extends State<MapsPage> {
                       width: 50,
                       height: 50,
                       child: GestureDetector(
-                        onTap: () => _openAddLocationDialog(
-                          initialLat: _tappedCoordinate!.latitude,
-                          initialLng: _tappedCoordinate!.longitude,
-                        ),
+                        onTap: _isSelectionMode
+                            ? _confirmTappedLocation
+                            : () => _openAddLocationDialog(
+                                initialLat: _tappedCoordinate!.latitude,
+                                initialLng: _tappedCoordinate!.longitude,
+                              ),
                         child: const AnimatedScale(
                           scale: 1.1,
                           duration: Duration(milliseconds: 200),
@@ -803,8 +857,9 @@ class _MapsPageState extends State<MapsPage> {
                           selected: _selectedType == MapPointType.location,
                           onSelected: (sel) {
                             setState(() {
-                              _selectedType =
-                                  sel ? MapPointType.location : null;
+                              _selectedType = sel
+                                  ? MapPointType.location
+                                  : null;
                               _selectedCleanupStatus = null;
                             });
                           },
@@ -910,7 +965,9 @@ class _MapsPageState extends State<MapsPage> {
                       ),
                       const SizedBox(width: 6),
                       ElevatedButton(
-                        onPressed: () => _openAddLocationDialog(),
+                        onPressed: _isSelectionMode
+                            ? _confirmTappedLocation
+                            : () => _openAddLocationDialog(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: PungutColors.green,
                           foregroundColor: Colors.white,
@@ -920,9 +977,9 @@ class _MapsPageState extends State<MapsPage> {
                           ),
                           visualDensity: VisualDensity.compact,
                         ),
-                        child: const Text(
-                          'Simpan',
-                          style: TextStyle(fontSize: 12),
+                        child: Text(
+                          _isSelectionMode ? 'Pilih titik' : 'Simpan',
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                       IconButton(
@@ -963,18 +1020,20 @@ class _MapsPageState extends State<MapsPage> {
                   tooltip: 'Pusatkan Peta',
                   child: const Icon(Icons.my_location),
                 ),
-                const SizedBox(height: 10),
-                FloatingActionButton.extended(
-                  heroTag: 'add_location',
-                  onPressed: () => _openAddLocationDialog(),
-                  backgroundColor: PungutColors.green,
-                  foregroundColor: Colors.white,
-                  icon: const Icon(Icons.add_location_alt_rounded),
-                  label: const Text(
-                    'Tambah Lokasi',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                if (!_isSelectionMode) ...[
+                  const SizedBox(height: 10),
+                  FloatingActionButton.extended(
+                    heroTag: 'add_location',
+                    onPressed: () => _openAddLocationDialog(),
+                    backgroundColor: PungutColors.green,
+                    foregroundColor: Colors.white,
+                    icon: const Icon(Icons.add_location_alt_rounded),
+                    label: const Text(
+                      'Tambah Lokasi',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -1064,7 +1123,8 @@ class _MapsPageState extends State<MapsPage> {
             ),
 
           // 7. Empty State Banner
-          if (!_isLoading &&
+          if (!_isSelectionMode &&
+              !_isLoading &&
               _errorMessage == null &&
               filtered.isEmpty &&
               !_dismissEmptyBanner)
