@@ -338,8 +338,8 @@ class _EventsPageState extends State<EventsPage> {
               title: emptyTitle,
               message: emptyMessage,
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
     return ListView.separated(
