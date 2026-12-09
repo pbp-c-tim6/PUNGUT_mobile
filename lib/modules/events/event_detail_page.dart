@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
 import '../../core/config.dart';
@@ -7,7 +8,6 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import 'event_ui.dart';
 import 'event_form_page.dart';
-import 'location_picker_page.dart';
 import 'models.dart';
 
 class EventDetailPage extends StatefulWidget {
@@ -122,6 +122,27 @@ class _EventDetailPageState extends State<EventDetailPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _openLocation(CleanupEvent event) async {
+    final hasCoordinates = event.latitude != null && event.longitude != null;
+    final query = hasCoordinates
+        ? '${event.latitude},${event.longitude}'
+        : event.locationName.trim();
+    if (query.isEmpty) return;
+
+    try {
+      final opened = await launchUrl(
+        Uri.https('www.google.com', '/maps/search/', {
+          'api': '1',
+          'query': query,
+        }),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) _message('Tidak dapat membuka peta lokasi.');
+    } catch (_) {
+      if (mounted) _message('Gagal membuka lokasi di peta.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final event = _event;
@@ -156,13 +177,17 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       ),
                       _DetailLine(
                         Icons.location_on_outlined,
-                        event.locationName.isEmpty
-                            ? 'Lokasi belum dicantumkan'
-                            : event.locationName,
+                        _locationLabel(event),
+                        onTap:
+                            event.locationName.trim().isNotEmpty ||
+                                (event.latitude != null &&
+                                    event.longitude != null)
+                            ? () => _openLocation(event)
+                            : null,
                       ),
                       _DetailLine(
                         Icons.groups_outlined,
-                        '${event.participantCount} peserta · kuota ${event.quota}',
+                        _participantSummary(event),
                       ),
                     ],
                   ),
@@ -172,25 +197,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         ? event.organizer
                         : event.organizerDisplayName,
                   ),
-                  if (event.latitude != null && event.longitude != null) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => LocationPickerPage(
-                            initialLatitude: event.latitude,
-                            initialLongitude: event.longitude,
-                            initialName: event.locationName,
-                            readOnly: true,
-                          ),
-                        ),
-                      ),
-                      icon: const Icon(Icons.map_outlined),
-                      label: Text(
-                        'Lihat lokasi di peta · ${event.latitude}, ${event.longitude}',
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 16),
                   _SectionCard(
                     title: 'Tentang kegiatan',
@@ -482,20 +488,40 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _DetailLine extends StatelessWidget {
-  const _DetailLine(this.icon, this.text);
+  const _DetailLine(this.icon, this.text, {this.onTap});
 
   final IconData icon;
   final String text;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(icon, size: 19, color: PungutVisual.leaf),
-      const SizedBox(width: 10),
-      Expanded(child: Text(text, style: const TextStyle(height: 1.35))),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: PungutVisual.leaf),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(height: 1.35))),
+          if (onTap != null) ...[
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.open_in_new_rounded,
+              size: 16,
+              color: PungutVisual.leaf,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: row,
+    );
+  }
 }
 
 class _SectionCard extends StatelessWidget {
@@ -921,16 +947,64 @@ String _commentDate(DateTime value) {
 String _dateRange(DateTime? start, DateTime? end) {
   if (start == null) return 'Jadwal belum ditentukan';
   final startLocal = start.toLocal();
-  final result = '${_date(startLocal)} · ${_time(startLocal)}';
-  if (end == null) return '$result WIB';
+  if (end == null) {
+    return '${_date(startLocal)}\n${_time(startLocal)} WIB';
+  }
   final endLocal = end.toLocal();
-  if (_sameDate(startLocal, endLocal)) return '$result–${_time(endLocal)} WIB';
-  return '$result–${_date(endLocal)} ${_time(endLocal)} WIB';
+  if (_sameDate(startLocal, endLocal)) {
+    return '${_date(startLocal)}\n${_time(startLocal)}–${_time(endLocal)} WIB';
+  }
+  return '${_date(startLocal)} · ${_time(startLocal)} WIB\n'
+      '${_date(endLocal)} · ${_time(endLocal)} WIB';
 }
 
+const _weekdays = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
+];
+const _months = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
 String _date(DateTime value) =>
-    '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+    '${_weekdays[value.weekday - 1]}, ${value.day} ${_months[value.month - 1]} ${value.year}';
 String _time(DateTime value) =>
     '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 bool _sameDate(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
+
+String _locationLabel(CleanupEvent event) {
+  final locationName = event.locationName.trim();
+  if (locationName.isNotEmpty) return locationName;
+  if (event.latitude != null && event.longitude != null) {
+    return '${event.latitude}, ${event.longitude}';
+  }
+  return 'Lokasi belum dicantumkan';
+}
+
+String _participantSummary(CleanupEvent event) {
+  if (event.quota <= 0) {
+    return '${event.participantCount} peserta terdaftar · kuota belum ditentukan';
+  }
+  final remaining = (event.quota - event.participantCount).clamp(
+    0,
+    event.quota,
+  );
+  return '${event.participantCount} dari ${event.quota} peserta · $remaining tempat tersisa';
+}
