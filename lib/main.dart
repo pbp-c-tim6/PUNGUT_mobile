@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'core/session.dart';
 import 'core/theme.dart';
-import 'shell/main_shell.dart';
+import 'shell/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,7 +25,7 @@ class PungutApp extends StatelessWidget {
         title: 'PUNGUT',
         debugShowCheckedModeBanner: false,
         theme: buildPungutTheme(),
-        home: const MainShell(),
+        home: const SplashScreen(),
       ),
     );
   }

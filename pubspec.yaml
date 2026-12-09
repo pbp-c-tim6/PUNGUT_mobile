@@ -27,10 +27,23 @@ dev_dependencies:
     sdk: flutter
 
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/images/pungut_logo.png
-    - Background.png
+    - assets/images/Background.png
+
+flutter_launcher_icons:
+  android: true
+  image_path: assets/images/pungut_logo.png
+  adaptive_icon_background: "#344C3D"
+  adaptive_icon_foreground: assets/images/pungut_logo.png
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: assets/images/pungut_logo.png
+    background_color: "#F3F6F3"
+    theme_color: "#344C3D"
