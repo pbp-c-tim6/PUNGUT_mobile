@@ -258,7 +258,7 @@ void main() {
     await tester.tap(find.text('Lencana'));
     await tester.pumpAndSettle();
     expect(find.text('Penjaga Taman'), findsOneWidget);
-    await tester.tap(find.text('Aktivitas'));
+    await tester.tap(find.text('Aktivitas').first);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Pengikut').first);
