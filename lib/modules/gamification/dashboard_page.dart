@@ -132,7 +132,7 @@ class _DashboardViewState extends State<DashboardView> {
             children: [
               Expanded(
                 child: Text(
-                  'Badges (${data.earnedCount}/${data.badgeTotal})',
+                  'Lencana (${data.earnedCount}/${data.badgeTotal})',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
@@ -144,7 +144,7 @@ class _DashboardViewState extends State<DashboardView> {
             ],
           ),
           if (data.earnedBadges.isEmpty)
-            const Text('Belum ada badge. Selesaikan clean-up pertamamu!')
+            const Text('Belum ada lencana. Selesaikan clean-up pertamamu!')
           else
             for (final badge in data.earnedBadges) BadgeTile(badge: badge),
           ..._section('Event mendatang', data.upcomingEvents, 'Belum ada event yang kamu ikuti.'),

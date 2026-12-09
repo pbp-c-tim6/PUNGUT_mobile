@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import 'admin_dashboard_page.dart';
+import 'badges_page.dart';
 import 'dashboard_page.dart';
 import 'models.dart';
 
@@ -20,8 +21,8 @@ class LeaderboardPage extends StatefulWidget {
 class _LeaderboardPageState extends State<LeaderboardPage> {
   static const _periods = {
     'month': 'Bulan ini',
-    'all': 'Semua',
-    'neighborhood': 'Lingkungan',
+    'all': 'Semua Periode',
+    'neighborhood': 'Lingkungan Saya',
   };
 
   String _period = 'month';
@@ -95,23 +96,75 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
             ),
             const SizedBox(height: 12),
           ],
-          SegmentedButton<String>(
-            segments: [
+          const _HeaderCard(),
+          const SizedBox(height: 12),
+          // Sama seperti tab di web; Lencana hanya untuk user yang login (API-nya butuh login).
+          if (loggedIn) ...[
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'leaderboard', label: Text('Leaderboard')),
+                ButtonSegment(value: 'badges', label: Text('Lencana')),
+              ],
+              selected: const {'leaderboard'},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) {
+                if (s.first == 'badges') {
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BadgesPage()));
+                }
+              },
+            ),
+            const SizedBox(height: 12),
+          ],
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
               for (final e in _periods.entries)
-                ButtonSegment(value: e.key, label: Text(e.value)),
+                ChoiceChip(
+                  label: Text(e.value),
+                  selected: _period == e.key,
+                  showCheckmark: false,
+                  shape: const StadiumBorder(side: BorderSide(color: PungutColors.line)),
+                  selectedColor: PungutColors.deepGreen,
+                  backgroundColor: PungutColors.softGreen,
+                  labelStyle: TextStyle(
+                    color: _period == e.key ? Colors.white : PungutColors.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: (_) => _selectPeriod(e.key),
+                ),
             ],
-            selected: {_period},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => _selectPeriod(s.first),
           ),
-          const SizedBox(height: 16),
-          ..._content(),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _showScoringInfo,
+              child: const Text('Cara kerja penilaian?'),
+            ),
+          ),
+          const SizedBox(height: 4),
+          ..._content(context.select<Session, int?>((s) => s.user?.id)),
         ],
       ),
     );
   }
 
-  List<Widget> _content() {
+  void _showScoringInfo() => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Cara kerja penilaian'),
+          content: const Text(
+            // Teksnya sama dengan penjelasan di situs web.
+            'Poin dihitung dari bobot sampah (kg) pada laporan clean-up yang diverifikasi '
+            'admin dan aktivitas event yang diverifikasi penyelenggara. Setiap 1 kg '
+            'bernilai 1 poin, dibulatkan ke bawah.',
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup'))],
+        ),
+      );
+
+  List<Widget> _content(int? myId) {
     if (_loading && _data?.period != _period) {
       return const [
         Padding(
@@ -148,9 +201,122 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
           icon: Icons.emoji_events_outlined,
           text: 'Belum ada kontribusi terverifikasi di periode ini.',
         )
-      else
-        for (final entry in data.entries) _LeaderRow(entry: entry),
+      else ...[
+        // shortcut: podium = 3 entri pertama di daftar (peringkat kembar tampil dengan nomor yang sama).
+        _Podium(entries: data.entries.take(3).toList()),
+        const SizedBox(height: 16),
+        for (final entry in data.entries.skip(3))
+          _LeaderRow(entry: entry, highlight: entry.userId == myId),
+      ],
     ];
+  }
+}
+
+class _HeaderCard extends StatelessWidget {
+  const _HeaderCard();
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Papan Peringkat Komunitas', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 4),
+              const Text(
+                'Apresiasi relawan dan komunitas paling aktif dalam aksi bersih lingkungan.',
+                style: TextStyle(color: PungutColors.green),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Podium 3 besar: juara 1 di tengah, 2 di kiri, 3 di kanan (seperti di Figma).
+class _Podium extends StatelessWidget {
+  const _Podium({required this.entries});
+
+  final List<LeaderboardEntry> entries;
+
+  // index entri -> (tinggi balok, warna balok, warna angka, radius avatar)
+  static final _styles = [
+    (112.0, PungutColors.deepGreen, Colors.white, 28.0),
+    (80.0, _step2, PungutColors.deepGreen, 24.0),
+    (60.0, PungutColors.softGreen, PungutColors.deepGreen, 24.0),
+  ];
+
+  // Turunan hijau tema (bukan warna baru): hijau 28% di atas putih.
+  static final _step2 = Color.alphaBlend(PungutColors.green.withValues(alpha: 0.28), Colors.white);
+
+  @override
+  Widget build(BuildContext context) {
+    Widget column(int index) {
+      final entry = entries[index];
+      final (height, color, numberColor, radius) = _styles[index];
+      final avatar = entry.avatarUrl;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CircleAvatar(
+                radius: radius,
+                backgroundColor: index == 0 ? PungutColors.deepGreen : PungutColors.softGreen,
+                foregroundImage: avatar != null ? NetworkImage(avatar) : null,
+                child: Text(
+                  entry.initials,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: index == 0 ? Colors.white : PungutColors.green,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                entry.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              Text(
+                '${entry.points} pts · ${entry.impactKg.toStringAsFixed(2)} kg',
+                style: const TextStyle(color: PungutColors.muted, fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                height: height,
+                width: double.infinity,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                ),
+                child: Text(
+                  '${entry.rank}',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: numberColor),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 20, 8, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final index in const [1, 0, 2])
+              if (index < entries.length) column(index) else const Expanded(child: SizedBox()),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -176,8 +342,8 @@ class _SummaryCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Row(
           children: [
-            stat('${data.participantCount}', 'Relawan'),
-            stat('${data.totalWasteKg.toStringAsFixed(1)} kg', 'Sampah terkumpul'),
+            stat('${data.participantCount}', 'Relawan aktif'),
+            stat('${data.totalWasteKg.toStringAsFixed(1)} kg', 'Sampah terkelola'),
             stat('${data.totalPoints}', 'Total poin'),
           ],
         ),
@@ -187,9 +353,10 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _LeaderRow extends StatelessWidget {
-  const _LeaderRow({required this.entry});
+  const _LeaderRow({required this.entry, this.highlight = false});
 
   final LeaderboardEntry entry;
+  final bool highlight; // baris milik user yang sedang login
 
   static const _medals = {
     1: Color(0xFFD4A017),
@@ -203,6 +370,7 @@ class _LeaderRow extends StatelessWidget {
     final avatar = entry.avatarUrl;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
+      color: highlight ? PungutColors.softGreen : null,
       child: ListTile(
         leading: Row(
           mainAxisSize: MainAxisSize.min,
@@ -210,7 +378,7 @@ class _LeaderRow extends StatelessWidget {
             SizedBox(
               width: 28,
               child: Text(
-                '#${entry.rank}',
+                '${entry.rank}',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: medal ?? PungutColors.muted,
@@ -225,20 +393,19 @@ class _LeaderRow extends StatelessWidget {
           ],
         ),
         title: Text(entry.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('${entry.cleanups} kontribusi · ${entry.impactKg.toStringAsFixed(1)} kg'),
+        subtitle: Text('${entry.cleanups} cleanups · ${entry.impactKg.toStringAsFixed(2)} kg'),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              '${entry.points}',
+              '${entry.points} pts',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 18,
+                fontSize: 16,
                 color: PungutColors.green,
               ),
             ),
-            const Text('poin', style: TextStyle(fontSize: 11, color: PungutColors.muted)),
           ],
         ),
       ),

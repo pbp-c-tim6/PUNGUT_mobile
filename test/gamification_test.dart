@@ -338,7 +338,7 @@ void main() {
     await tester.pumpWidget(wrap(const BadgesView(), client));
     await tester.pumpAndSettle();
 
-    expect(find.text('1 dari 3 badge diperoleh'), findsOneWidget);
+    expect(find.text('1 dari 3 lencana diperoleh'), findsOneWidget);
     expect(find.text('Membangun 2/3'), findsOneWidget);
     expect(find.text('30.5 / 100 kg'), findsWidgets);
     await tester.scrollUntilVisible(find.text('Segera hadir'), 200);
@@ -393,15 +393,54 @@ void main() {
     expect(find.text('14.5 kg'), findsOneWidget);
     expect(find.text('Budi Santoso'), findsNothing);
 
-    await tester.tap(find.text('Semua'));
+    await tester.tap(find.text('Semua Periode'));
     await tester.pumpAndSettle();
     expect(find.text('Budi Santoso'), findsOneWidget);
 
-    await tester.tap(find.text('Lingkungan'));
+    await tester.tap(find.text('Lingkungan Saya'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Masuk untuk melihat peringkat'), findsOneWidget);
 
     expect(periods, ['month', 'all', 'neighborhood']);
+  });
+
+  testWidgets('leaderboard: podium 3 besar, baris sisanya, dan penjelasan penilaian', (tester) async {
+    Map<String, dynamic> row(int rank, String name) => {
+          'rank': rank,
+          'user_id': rank,
+          'username': 'u$rank',
+          'name': name,
+          'avatar_url': null,
+          'cleanups': rank,
+          'impact_kg': 10.0 - rank,
+          'points': 10 - rank,
+        };
+    final client = MockClient((req) async => jsonResponse({
+          'period': 'month',
+          'needs_neighborhood': false,
+          'participant_count': 4,
+          'total_waste_kg': 30.0,
+          'total_points': 30,
+          'results': [row(1, 'Maya Kim'), row(2, 'Alex Chen'), row(3, 'Lily Reed'), row(4, 'Rina Shah')],
+        }));
+
+    await tester.pumpWidget(wrap(const LeaderboardPage(), client));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Papan Peringkat Komunitas'), findsOneWidget);
+    // Juara 2 di kiri, 1 di tengah, 3 di kanan.
+    double x(String name) => tester.getCenter(find.text(name)).dx;
+    expect(x('Alex Chen'), lessThan(x('Maya Kim')));
+    expect(x('Maya Kim'), lessThan(x('Lily Reed')));
+    expect(find.text('9 pts · 9.00 kg'), findsOneWidget); // poin dan berat Maya di podium
+    expect(find.text('Rina Shah'), findsOneWidget); // peringkat 4 tetap di daftar
+    expect(find.text('#4'), findsNothing); // nomor polos, seperti di web
+    expect(find.text('4 cleanups · 6.00 kg'), findsOneWidget);
+    expect(find.text('Lencana'), findsNothing); // tab Lencana hanya untuk user login
+
+    await tester.tap(find.text('Cara kerja penilaian?'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Setiap 1 kg bernilai 1 poin'), findsOneWidget);
   });
 
   testWidgets('jawaban periode lama tidak menimpa periode baru', (tester) async {
@@ -413,7 +452,7 @@ void main() {
 
     await tester.pumpWidget(wrap(const LeaderboardPage(), client));
     await tester.pump();
-    await tester.tap(find.text('Semua'));
+    await tester.tap(find.text('Semua Periode'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Budi Santoso'), findsOneWidget);
@@ -481,14 +520,16 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Belum dibaca (2)'), findsOneWidget);
+    expect(find.text('Belum dibaca 2'), findsOneWidget);
 
     await tester.tap(find.text('Notif 1'));
     await tester.pumpAndSettle();
     expect(posts, ['/api/gamification/notifications/1/read/']);
-    expect(find.text('Belum dibaca (1)'), findsOneWidget);
+    expect(find.text('Belum dibaca 1'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Tandai semua dibaca'));
+    expect(find.text('HARI INI'), findsOneWidget);
+    expect(find.text('EV'), findsWidgets);
+    await tester.tap(find.text('Tandai semua dibaca'));
     await tester.pumpAndSettle();
     expect(posts.last, '/api/gamification/notifications/read-all/');
     expect(find.text('1 notifikasi ditandai dibaca.'), findsOneWidget);
