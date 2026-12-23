@@ -306,7 +306,9 @@ class _FeedPageState extends State<FeedPage> {
                 }
 
                 final rawActivities = _items ?? snapshot.data ?? const [];
-                if (rawActivities.isEmpty) {
+                if (rawActivities.isEmpty &&
+                    !_filter.isModified &&
+                    _tabIndex == 0) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -430,7 +432,6 @@ class _FeedTopTabs extends StatelessWidget {
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(
-          top: BorderSide(color: PungutColors.line),
           bottom: BorderSide(color: PungutColors.line),
         ),
       ),
@@ -439,7 +440,7 @@ class _FeedTopTabs extends StatelessWidget {
           Expanded(
             child: _FeedTabItem(
               icon: selectedIndex == 0 ? Icons.home : Icons.home_outlined,
-              label: 'Home',
+              label: 'Beranda',
               selected: selectedIndex == 0,
               onTap: () => onSelect(0),
             ),
@@ -449,7 +450,7 @@ class _FeedTopTabs extends StatelessWidget {
               icon: selectedIndex == 1
                   ? Icons.thumb_up
                   : Icons.thumb_up_outlined,
-              label: 'Likes',
+              label: 'Disukai',
               selected: selectedIndex == 1,
               onTap: () => onSelect(1),
             ),

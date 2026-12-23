@@ -286,6 +286,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     final theme = Theme.of(context);
     final session = context.watch<Session>();
     final isOwner = session.isLoggedIn && session.user?.id == _item.userId;
+    final canDelete =
+        (isOwner && _item.verificationStatus != 'verified') || session.isAdmin;
 
     return PopScope(
       canPop: false,
@@ -500,7 +502,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                             onTap: _shareActivity,
                           ),
                         ),
-                        if (isOwner) ...[
+                        if (canDelete) ...[
                           const SizedBox(width: 8),
                           Material(
                             color: const Color(0xFFD92D20),
