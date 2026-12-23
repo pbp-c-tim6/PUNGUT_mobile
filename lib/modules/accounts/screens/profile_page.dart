@@ -48,9 +48,11 @@ class _ProfilePageState extends State<ProfilePage> {
   List<ActivityItem>? _activities;
   List<CleanupEvent>? _userEvents;
   BadgeOverview? _badges;
+  bool _profileLoading = false;
   bool _activitiesLoading = false;
   bool _eventsLoading = false;
   bool _badgesLoading = false;
+  String? _profileError;
   String? _activitiesError;
   String? _eventsError;
   String? _badgesError;
@@ -64,6 +66,8 @@ class _ProfilePageState extends State<ProfilePage> {
     if (userId != _profileUserId) {
       _profileUserId = userId;
       _profile = null;
+      _profileLoading = userId != null;
+      _profileError = null;
       _activities = null;
       _userEvents = null;
       _badges = null;
@@ -83,13 +87,45 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _loadProfile(int userId) async {
     final session = context.read<Session>();
+    if (_profile == null && mounted) {
+      setState(() {
+        _profileLoading = true;
+        _profileError = null;
+      });
+    }
     try {
       final profile = await AccountsService(session.api).getProfile(userId);
       if (!mounted || _profileUserId != userId) return;
-      setState(() => _profile = profile);
-    } on ApiException {
-      // Session data remains available as a fallback for the signed-in user.
+      setState(() {
+        _profile = profile;
+        _profileLoading = false;
+        _profileError = null;
+      });
+      if (session.user?.id == userId) {
+        final name = (profile['display_name'] as String?)?.trim();
+        await session.updateCurrentUser(
+          displayName: (name != null && name.isNotEmpty)
+              ? name
+              : (session.user?.displayName ?? ''),
+          profilePictureUrl: (profile['profile_picture_url'] as String?) ?? '',
+        );
+      }
+    } on ApiException catch (e) {
+      if (!mounted || _profileUserId != userId) return;
+      setState(() {
+        _profileLoading = false;
+        if (_profile == null) _profileError = e.message;
+      });
     }
+  }
+
+  Future<void> _refreshProfile(int userId) async {
+    await Future.wait([
+      _loadProfile(userId),
+      _loadActivities(userId),
+      if (_selectedSection == 1) _loadEvents(userId),
+      if (_selectedSection == 2) _loadBadges(userId),
+    ]);
   }
 
   static const _defaultBannerUrl =
@@ -138,6 +174,21 @@ class _ProfilePageState extends State<ProfilePage> {
       return Image.network(
         AppConfig.absoluteUrl(trimmed),
         fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return Container(
+            color: PungutColors.softGreen,
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: PungutColors.green,
+              ),
+            ),
+          );
+        },
         errorBuilder: (_, _, _) => _buildDefaultBanner(),
       );
     }
@@ -563,9 +614,54 @@ class _ProfilePageState extends State<ProfilePage> {
     final userId = _profileUserId;
     if (userId == null) return _buildSignedOut(context);
 
+    final isOwnProfile = sessionUser?.id == userId;
+    if (!isOwnProfile && _profile == null) {
+      if (_profileError != null) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.person_off_outlined,
+                  size: 44,
+                  color: PungutColors.muted,
+                ),
+                const SizedBox(height: 10),
+                Text(_profileError!, textAlign: TextAlign.center),
+                const SizedBox(height: 14),
+                FilledButton.tonal(
+                  onPressed: () => _refreshProfile(userId),
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      if (_profileLoading) {
+        return const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: PungutColors.green),
+              SizedBox(height: 12),
+              Text(
+                'Memuat profil...',
+                style: TextStyle(color: PungutColors.muted),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+
     final profile = _profile ?? const <String, dynamic>{};
     final profileName = (profile['display_name'] as String?)?.trim();
-    final sessionName = sessionUser?.displayName.trim() ?? '';
+    final sessionName = isOwnProfile
+        ? (sessionUser?.displayName.trim() ?? '')
+        : '';
     final displayName = profileName != null && profileName.isNotEmpty
         ? profileName
         : sessionName.isNotEmpty
@@ -574,12 +670,12 @@ class _ProfilePageState extends State<ProfilePage> {
     final profileUsername = profile['username'] as String?;
     final username = profileUsername?.isNotEmpty == true
         ? profileUsername!
-        : sessionUser?.username ?? 'pengguna';
-    final isOwnProfile = sessionUser?.id == userId;
+        : (isOwnProfile ? sessionUser?.username : null) ?? 'pengguna';
     final initial = displayName.trim().isEmpty
         ? 'P'
         : displayName.trim().characters.first.toUpperCase();
     final bio = profile['bio'] as String?;
+    final neighborhood = (profile['neighborhood'] as String?)?.trim();
     final profilePictureUrl = profile['profile_picture_url'] as String?;
     final bannerUrl = profile['banner_url'] as String?;
     final followers = profile['follower_count'] as int?;
@@ -589,9 +685,14 @@ class _ProfilePageState extends State<ProfilePage> {
       (total, activity) => total + activity.wasteCollected,
     );
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
+    return RefreshIndicator(
+      color: PungutColors.green,
+      backgroundColor: Colors.white,
+      onRefresh: () => _refreshProfile(userId),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: [
         SizedBox(
           height: 218,
           child: Stack(
@@ -609,12 +710,38 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     if (isOwnProfile)
                       Positioned(
-                        right: 16,
+                        right: 12,
                         bottom: 10,
                         child: FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 32),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            backgroundColor: const Color(0x9E19391F),
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: Color(0x80FFFFFF),
+                              width: 0.8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                           onPressed: _showBannerEditor,
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('Ubah banner'),
+                          icon: const Icon(
+                            Icons.photo_camera_outlined,
+                            size: 15,
+                          ),
+                          label: const Text(
+                            'Ubah banner',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -622,13 +749,20 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               if (isOwnProfile)
                 Positioned(
-                  right: 18,
-                  top: 16,
+                  right: 12,
+                  top: 12,
                   child: Material(
-                    color: Colors.white,
+                    color: const Color(0xEBFFFFFF),
                     shape: const CircleBorder(),
                     child: IconButton(
                       tooltip: 'Pengaturan',
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(36, 36),
+                        fixedSize: const Size(36, 36),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      iconSize: 20,
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) =>
@@ -693,7 +827,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 3),
               Text(
-                '@$username · Komunitas PUNGUT',
+                '@$username · ${neighborhood != null && neighborhood.isNotEmpty ? neighborhood : 'Komunitas PUNGUT'}',
                 style: const TextStyle(color: PungutColors.muted, fontSize: 13),
               ),
               const SizedBox(height: 4),
@@ -726,6 +860,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         label: 'Aksi',
                       ),
                     ),
+                    Container(width: 1, height: 30, color: PungutColors.line),
                     Expanded(
                       child: _ProfileStat(
                         value: _activities == null
@@ -734,6 +869,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         label: 'Terkumpul',
                       ),
                     ),
+                    Container(width: 1, height: 30, color: PungutColors.line),
                     Expanded(
                       child: InkWell(
                         onTap: _showFollowerDetails,
@@ -743,6 +879,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           child: _ProfileStat(
                             value: followers?.toString() ?? '—',
                             label: 'Pengikut',
+                            showChevron: true,
                           ),
                         ),
                       ),
@@ -795,7 +932,8 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1227,23 +1365,52 @@ class _ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = imageUrl;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: Colors.white,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
       child: CircleAvatar(
-        radius: radius - 4,
-        backgroundColor: const Color(0xFF91CEBB),
-        child: image == null || image.isEmpty
-            ? _initial()
-            : ClipOval(
-                child: Image.network(
-                  image,
-                  width: (radius - 4) * 2,
-                  height: (radius - 4) * 2,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => _initial(),
+        radius: radius,
+        backgroundColor: Colors.white,
+        child: CircleAvatar(
+          radius: radius - 4,
+          backgroundColor: const Color(0xFF91CEBB),
+          child: image == null || image.isEmpty
+              ? _initial()
+              : ClipOval(
+                  child: Image.network(
+                    image,
+                    width: (radius - 4) * 2,
+                    height: (radius - 4) * 2,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return Container(
+                        width: (radius - 4) * 2,
+                        height: (radius - 4) * 2,
+                        color: PungutColors.softGreen,
+                        alignment: Alignment.center,
+                        child: const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: PungutColors.green,
+                          ),
+                        ),
+                      );
+                    },
+                    errorBuilder: (_, _, _) => _initial(),
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -1281,10 +1448,15 @@ class _FollowerCountRow extends StatelessWidget {
 }
 
 class _ProfileStat extends StatelessWidget {
-  const _ProfileStat({required this.value, required this.label});
+  const _ProfileStat({
+    required this.value,
+    required this.label,
+    this.showChevron = false,
+  });
 
   final String value;
   final String label;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -1298,9 +1470,22 @@ class _ProfileStat extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 2),
-      Text(
-        label,
-        style: const TextStyle(color: PungutColors.muted, fontSize: 11),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: PungutColors.muted, fontSize: 11),
+          ),
+          if (showChevron) ...[
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.chevron_right,
+              size: 13,
+              color: PungutColors.muted,
+            ),
+          ],
+        ],
       ),
     ],
   );

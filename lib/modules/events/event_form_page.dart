@@ -304,8 +304,8 @@ class _EventFormPageState extends State<EventFormPage> {
           _submitted
               ? 'Aksi berhasil'
               : _event == null
-              ? 'Buat event'
-              : 'Edit event',
+              ? 'Buat Event'
+              : 'Edit Event',
         ),
       ),
       body: _submitted

@@ -98,6 +98,7 @@ class _MainShellState extends State<MainShell> {
       appBar: _index == 4
           ? null
           : AppBar(
+              shape: const Border(),
               title: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
