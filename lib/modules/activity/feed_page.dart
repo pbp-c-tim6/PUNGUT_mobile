@@ -369,8 +369,13 @@ class _FeedPageState extends State<FeedPage> {
                           );
                         }
                         if (activities.isEmpty) {
+                          final isLikesEmpty =
+                              _tabIndex == 1 && !_filter.isModified;
                           return _FilteredEmptyState(
-                            message: _tabIndex == 1 && !_filter.isModified
+                            icon: isLikesEmpty
+                                ? Icons.thumb_up_outlined
+                                : Icons.filter_alt_off_outlined,
+                            message: isLikesEmpty
                                 ? 'Belum ada aktivitas yang kamu sukai.'
                                 : 'Tidak ada aktivitas yang cocok dengan filter.',
                             showReset: _filter.isModified,
@@ -816,27 +821,35 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
 
 class _FilteredEmptyState extends StatelessWidget {
   const _FilteredEmptyState({
+    required this.icon,
     required this.message,
     required this.showReset,
     required this.onReset,
   });
 
+  final IconData icon;
   final String message;
   final bool showReset;
   final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: PungutColors.line),
+      ),
       child: Column(
         children: [
-          const Icon(
-            Icons.filter_alt_off_outlined,
-            size: 48,
-            color: PungutColors.muted,
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: PungutColors.softGreen,
+            child: Icon(icon, size: 28, color: PungutColors.green),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
             message,
             textAlign: TextAlign.center,
@@ -1002,6 +1015,23 @@ class _ActivityCard extends StatelessWidget {
                         height: 180,
                         width: double.infinity,
                         fit: BoxFit.cover,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return Container(
+                            height: 180,
+                            width: double.infinity,
+                            color: PungutColors.softGreen,
+                            alignment: Alignment.center,
+                            child: const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: PungutColors.green,
+                              ),
+                            ),
+                          );
+                        },
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
@@ -1033,11 +1063,51 @@ class _ActivityCard extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
 
+              // Badge Event jika aktivitas tidak memiliki foto
+              if (item.photoUrl == null && item.eventTitle != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PungutColors.softGreen,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: PungutColors.line),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.event_outlined,
+                        size: 13,
+                        color: PungutColors.green,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          'Bagian dari: ${item.eventTitle!}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: PungutColors.deepGreen,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+
               // Judul & Deskripsi
               Text(
                 item.title,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontFamily: 'serif',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
                   color: PungutColors.ink,
                 ),
               ),
@@ -1069,6 +1139,10 @@ class _ActivityCard extends StatelessWidget {
                   _InfoPill(
                     icon: Icons.group_outlined,
                     label: '${item.volunteersCount} relawan',
+                  ),
+                  _InfoPill(
+                    icon: Icons.visibility_outlined,
+                    label: '${item.viewsCount} dilihat',
                   ),
                 ],
               ),

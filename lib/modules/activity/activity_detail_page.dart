@@ -357,6 +357,23 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                           _item.photoUrl!,
                           width: double.infinity,
                           fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return Container(
+                              height: 200,
+                              width: double.infinity,
+                              color: PungutColors.softGreen,
+                              alignment: Alignment.center,
+                              child: const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: PungutColors.green,
+                                ),
+                              ),
+                            );
+                          },
                           errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
                       ),
