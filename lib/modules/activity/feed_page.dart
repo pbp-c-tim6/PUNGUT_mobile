@@ -911,12 +911,12 @@ class _ActivityCard extends StatelessWidget {
   String _relativeTime(DateTime date) {
     final diff = DateTime.now().difference(date);
     if (diff.inMinutes < 1) return 'Baru saja';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m lalu';
-    if (diff.inHours < 24) return '${diff.inHours}j lalu';
-    if (diff.inDays < 7) return '${diff.inDays}h lalu';
-    if (diff.inDays < 30) return '${diff.inDays ~/ 7} mgg lalu';
-    if (diff.inDays < 365) return '${diff.inDays ~/ 30} bln lalu';
-    return '${diff.inDays ~/ 365} thn lalu';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+    if (diff.inDays < 7) return '${diff.inDays} hari lalu';
+    if (diff.inDays < 30) return '${diff.inDays ~/ 7} minggu lalu';
+    if (diff.inDays < 365) return '${diff.inDays ~/ 30} bulan lalu';
+    return '${diff.inDays ~/ 365} tahun lalu';
   }
 
   @override
