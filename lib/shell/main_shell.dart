@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/config.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../modules/accounts/screens/profile_page.dart';
@@ -66,6 +67,28 @@ class _MainShellState extends State<MainShell> {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
+  Widget _buildHeaderAvatar(CurrentUser? user) {
+    final initialsText = Text(
+      _initials(user),
+      style: const TextStyle(
+        color: PungutColors.ink,
+        fontWeight: FontWeight.bold,
+        fontSize: 13,
+      ),
+    );
+    final url = user?.profilePictureUrl;
+    if (url == null || url.trim().isEmpty) return initialsText;
+    return ClipOval(
+      child: Image.network(
+        AppConfig.absoluteUrl(url),
+        width: 38,
+        height: 38,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => initialsText,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
@@ -110,14 +133,7 @@ class _MainShellState extends State<MainShell> {
                     child: CircleAvatar(
                       radius: 19,
                       backgroundColor: const Color(0xFFA7DEC9),
-                      child: Text(
-                        _initials(session.user),
-                        style: const TextStyle(
-                          color: PungutColors.ink,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
+                      child: _buildHeaderAvatar(session.user),
                     ),
                   ),
                 ),

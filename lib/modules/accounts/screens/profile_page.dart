@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
+import '../../../core/config.dart';
 import '../../../core/session.dart';
 import '../../../core/theme.dart';
 import '../../activity/models.dart';
@@ -91,11 +92,68 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  static const _defaultBannerUrl =
+      'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=1600&q=80';
+
+  Widget _buildDefaultBanner() {
+    final fallback = Image.asset(
+      'assets/images/Background.png',
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      errorBuilder: (context, error, stackTrace) => Container(
+        color: PungutColors.deepGreen,
+        alignment: Alignment.center,
+        child: const Icon(
+          Icons.eco_outlined,
+          color: Colors.white70,
+          size: 48,
+        ),
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.network(
+          _defaultBannerUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xB31D4223), Color(0x474B774A)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBannerImage({String? bannerUrl, Uint8List? localBytes}) {
+    if (localBytes != null) {
+      return Image.memory(localBytes, fit: BoxFit.cover);
+    }
+    final trimmed = bannerUrl?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) {
+      return Image.network(
+        AppConfig.absoluteUrl(trimmed),
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _buildDefaultBanner(),
+      );
+    }
+    return _buildDefaultBanner();
+  }
+
   Future<void> _showBannerEditor() async {
+    final userId = _profileUserId;
+    if (userId == null) return;
+    final currentBannerUrl = (_profile?['banner_url'] as String?)?.trim();
     Uint8List? selectedBytes;
+    String? selectedFilename;
     String? error;
     var picking = false;
-    final updatedBanner = await showModalBottomSheet<Uint8List>(
+    var saving = false;
+    final didUpdate = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -121,14 +179,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   borderRadius: BorderRadius.circular(14),
                   child: SizedBox(
                     height: 170,
-                    child: selectedBytes != null
-                        ? Image.memory(selectedBytes!, fit: BoxFit.cover)
-                        : _bannerBytes != null
-                        ? Image.memory(_bannerBytes!, fit: BoxFit.cover)
-                        : Image.asset(
-                            'assets/images/Background.png',
-                            fit: BoxFit.cover,
-                          ),
+                    child: _buildBannerImage(
+                      bannerUrl: currentBannerUrl,
+                      localBytes: selectedBytes ?? _bannerBytes,
+                    ),
                   ),
                 ),
                 if (error != null) ...[
@@ -142,7 +196,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  onPressed: picking
+                  onPressed: picking || saving
                       ? null
                       : () async {
                           setModalState(() {
@@ -161,6 +215,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                 error = 'Ukuran gambar maksimal 5 MB.';
                               } else {
                                 selectedBytes = bytes;
+                                selectedFilename = file.name.isNotEmpty
+                                    ? file.name
+                                    : 'banner.jpg';
                               }
                             }
                           } on Exception catch (exception) {
@@ -180,23 +237,88 @@ class _ProfilePageState extends State<ProfilePage> {
                     picking ? 'Memilih gambar...' : 'Pilih foto dari galeri',
                   ),
                 ),
+                if (currentBannerUrl != null &&
+                    currentBannerUrl.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: saving || picking
+                        ? null
+                        : () async {
+                            setModalState(() {
+                              saving = true;
+                              error = null;
+                            });
+                            try {
+                              await AccountsService(
+                                context.read<Session>().api,
+                              ).updateProfile(
+                                userId,
+                                fields: const {'use_default_banner': true},
+                              );
+                              if (modalContext.mounted) {
+                                Navigator.of(modalContext).pop(true);
+                              }
+                            } on ApiException catch (e) {
+                              setModalState(() {
+                                error = e.message;
+                                saving = false;
+                              });
+                            }
+                          },
+                    child: const Text('Gunakan banner default'),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
                       child: TextButton(
-                        onPressed: () => Navigator.of(modalContext).pop(),
+                        onPressed: saving
+                            ? null
+                            : () => Navigator.of(modalContext).pop(),
                         child: const Text('Batal'),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton(
-                        onPressed: selectedBytes == null
+                        onPressed: selectedBytes == null || saving
                             ? null
-                            : () =>
-                                  Navigator.of(modalContext).pop(selectedBytes),
-                        child: const Text('Terapkan banner'),
+                            : () async {
+                                setModalState(() {
+                                  saving = true;
+                                  error = null;
+                                });
+                                try {
+                                  await AccountsService(
+                                    context.read<Session>().api,
+                                  ).updateProfile(
+                                    userId,
+                                    fields: const {},
+                                    bannerBytes: selectedBytes,
+                                    bannerFilename:
+                                        selectedFilename ?? 'banner.jpg',
+                                  );
+                                  if (modalContext.mounted) {
+                                    Navigator.of(modalContext).pop(true);
+                                  }
+                                } on ApiException catch (e) {
+                                  setModalState(() {
+                                    error = e.message;
+                                    saving = false;
+                                  });
+                                }
+                              },
+                        child: saving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Terapkan banner'),
                       ),
                     ),
                   ],
@@ -207,8 +329,9 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
-    if (updatedBanner != null && mounted) {
-      setState(() => _bannerBytes = updatedBanner);
+    if (didUpdate == true && mounted) {
+      setState(() => _bannerBytes = null);
+      await _loadProfile(userId);
     }
   }
 
@@ -458,6 +581,7 @@ class _ProfilePageState extends State<ProfilePage> {
         : displayName.trim().characters.first.toUpperCase();
     final bio = profile['bio'] as String?;
     final profilePictureUrl = profile['profile_picture_url'] as String?;
+    final bannerUrl = profile['banner_url'] as String?;
     final followers = profile['follower_count'] as int?;
     final activities = _activities ?? const <ActivityItem>[];
     final totalWaste = activities.fold<double>(
@@ -479,23 +603,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    _bannerBytes == null
-                        ? Image.asset(
-                            'assets/images/Background.png',
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  color: PungutColors.deepGreen,
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.eco_outlined,
-                                    color: Colors.white70,
-                                    size: 48,
-                                  ),
-                                ),
-                          )
-                        : Image.memory(_bannerBytes!, fit: BoxFit.cover),
+                    _buildBannerImage(
+                      bannerUrl: bannerUrl,
+                      localBytes: _bannerBytes,
+                    ),
                     if (isOwnProfile)
                       Positioned(
                         right: 16,

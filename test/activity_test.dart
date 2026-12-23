@@ -147,4 +147,71 @@ void main() {
     expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
     expect(calls, 2);
   });
+
+  testWidgets(
+    'FeedPage tetap menampilkan tombol Filter dan Reset Filter saat filter Mengikuti kosong',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'auth_token': 'token_dummy',
+        'auth_user': jsonEncode({
+          'id': 1,
+          'username': 'kevin',
+          'display_name': 'Kevin',
+          'is_admin': false,
+        }),
+      });
+
+      final client = MockClient((req) async {
+        if (req.url.path == '/api/auth/me/') {
+          return jsonResponse({
+            'id': 1,
+            'username': 'kevin',
+            'display_name': 'Kevin',
+            'is_admin': false,
+          });
+        }
+        if (req.url.queryParameters['scope'] == 'following') {
+          return jsonResponse([]);
+        }
+        return jsonResponse(mockActivitiesJson());
+      });
+
+      final session = Session(
+        api: ApiClient(tokenProvider: () => 'token_dummy', client: client),
+      );
+      await session.restore();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: session,
+          child: MaterialApp(theme: buildPungutTheme(), home: const FeedPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Filter'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mengikuti'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Terapkan Filter'));
+      await tester.tap(find.text('Terapkan Filter'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Tidak ada aktivitas yang cocok dengan filter.'),
+        findsOneWidget,
+      );
+      expect(find.text('Reset Filter'), findsOneWidget);
+      expect(find.textContaining('Filter'), findsWidgets);
+
+      await tester.tap(find.text('Reset Filter'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
+    },
+  );
 }
