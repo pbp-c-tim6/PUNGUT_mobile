@@ -544,7 +544,7 @@ class _MapsPageState extends State<MapsPage> {
 
     return Scaffold(
       appBar: _isSelectionMode
-          ? AppBar(title: const Text('Pilih lokasi'))
+          ? AppBar(title: const Text('Pilih Lokasi'))
           : null,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
