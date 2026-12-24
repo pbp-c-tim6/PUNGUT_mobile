@@ -151,7 +151,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
         }
         _profilePictureUrl = updatedPictureUrl;
       }
-      await session.updateCurrentUser(displayName: _displayName.text.trim());
+      await session.updateCurrentUser(
+        displayName: _displayName.text.trim(),
+        profilePictureUrl: _profilePictureUrl,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profil berhasil diperbarui.')),
