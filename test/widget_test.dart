@@ -326,6 +326,50 @@ void main() {
     expect(find.text('Kamu belum masuk'), findsOneWidget);
   });
 
+  testWidgets('lonceng menampilkan jumlah notifikasi belum dibaca', (
+    tester,
+  ) async {
+    var unread = 3;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/auth/token/') {
+        return http.Response(
+          jsonEncode({
+            'token': 'abc123',
+            'user': {'id': 1, 'username': 'budi', 'is_admin': false},
+          }),
+          200,
+        );
+      }
+      if (request.url.path == '/api/gamification/notifications/') {
+        return http.Response(
+          jsonEncode({'unread_count': unread, 'results': []}),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'detail': 'Not found.'}), 404);
+    });
+    final session = Session(
+      api: ApiClient(tokenProvider: () => null, client: client),
+    );
+    await tester.pumpWidget(PungutApp(session: session));
+    await tester.pumpAndSettle();
+    expect(find.byType(Badge), findsOneWidget);
+    expect(find.text('3'), findsNothing);
+
+    await session.login('budi', 'benar');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Notifikasi, 3 belum dibaca'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+
+    // Setelah halaman notifikasi ditutup, angka dimuat ulang.
+    unread = 12;
+    await tester.tap(find.byTooltip('Notifikasi, 3 belum dibaca'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('9+'), findsOneWidget);
+  });
+
   testWidgets('registrasi memakai accounts endpoint lalu login', (
     tester,
   ) async {

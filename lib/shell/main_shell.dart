@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api_client.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../modules/accounts/screens/profile_page.dart';
@@ -53,6 +54,27 @@ class _MainShellState extends State<MainShell> {
   ];
 
   int _index = 0;
+  int _unread = 0;
+  int? _countedUserId;
+
+  /// Jumlah notifikasi belum dibaca untuk angka di lonceng (sama seperti navbar web).
+  Future<void> _loadUnread() async {
+    final session = context.read<Session>();
+    final userId = session.user?.id;
+    if (userId == null) return;
+    try {
+      final json =
+          await session.api.get(
+                '/api/gamification/notifications/',
+                query: {'filter': 'unread'},
+              )
+              as Map<String, dynamic>;
+      if (!mounted || session.user?.id != userId) return;
+      setState(() => _unread = json['unread_count'] as int);
+    } on ApiException {
+      // Offline: biarkan angka terakhir.
+    }
+  }
 
   String _initials(CurrentUser? user) {
     if (user == null) return 'FN';
@@ -70,6 +92,15 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
     final loggedIn = session.isLoggedIn;
+    // Muat ulang angka tiap kali user berganti (login, logout, restore token).
+    final userId = session.user?.id;
+    if (userId != _countedUserId) {
+      _countedUserId = userId;
+      _unread = 0;
+      if (userId != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _loadUnread());
+      }
+    }
 
     return Scaffold(
       appBar: _index == 4
@@ -85,18 +116,28 @@ class _MainShellState extends State<MainShell> {
               ),
               actions: [
                 IconButton(
-                  tooltip: loggedIn ? 'Notifikasi' : null,
-                  icon: const Icon(
-                    Icons.notifications_outlined,
-                    color: PungutColors.ink,
+                  tooltip: !loggedIn
+                      ? null
+                      : _unread > 0
+                      ? 'Notifikasi, $_unread belum dibaca'
+                      : 'Notifikasi',
+                  icon: Badge(
+                    isLabelVisible: loggedIn && _unread > 0,
+                    label: Text(_unread > 9 ? '9+' : '$_unread'),
+                    child: const Icon(
+                      Icons.notifications_outlined,
+                      color: PungutColors.ink,
+                    ),
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     if (loggedIn) {
-                      Navigator.of(context).push(
+                      await Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const NotificationsPage(),
                         ),
                       );
+                      // Notifikasi mungkin sudah dibaca di halaman tadi.
+                      _loadUnread();
                     } else {
                       setState(() => _index = 4);
                     }
