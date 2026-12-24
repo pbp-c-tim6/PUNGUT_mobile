@@ -132,18 +132,13 @@ class _ProfilePageState extends State<ProfilePage> {
       'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=1600&q=80';
 
   Widget _buildDefaultBanner() {
-    final fallback = Image.asset(
-      'assets/images/Background.png',
-      fit: BoxFit.cover,
-      alignment: Alignment.topCenter,
-      errorBuilder: (context, error, stackTrace) => Container(
-        color: PungutColors.deepGreen,
-        alignment: Alignment.center,
-        child: const Icon(
-          Icons.eco_outlined,
-          color: Colors.white70,
-          size: 48,
-        ),
+    final fallback = Container(
+      color: PungutColors.deepGreen,
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.eco_outlined,
+        color: Colors.white70,
+        size: 48,
       ),
     );
     return Stack(
