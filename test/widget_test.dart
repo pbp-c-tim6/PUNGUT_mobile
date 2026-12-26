@@ -7,10 +7,14 @@ import 'package:http/testing.dart';
 import 'package:pungut/core/api_client.dart';
 import 'package:pungut/core/session.dart';
 import 'package:pungut/main.dart';
+import 'package:pungut/modules/accounts/screens/profile_page.dart';
+import 'package:pungut/modules/accounts/screens/settings_page.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Session dengan server palsu, supaya test tidak butuh internet.
 Session fakeSession([List<http.Request>? requests]) {
+  var followRequestPending = false;
   final client = MockClient((request) async {
     requests?.add(request);
     if (request.url.path == '/api/auth/token/') {
@@ -40,7 +44,15 @@ Session fakeSession([List<http.Request>? requests]) {
     if (request.url.path == '/api/accounts/settings/' &&
         request.method == 'GET') {
       return http.Response(
-        jsonEncode({'is_private': false, 'notify_event_activity': true}),
+        jsonEncode({
+          'is_private': false,
+          'notify_new_followers': true,
+          'notify_comments': true,
+          'notify_event_activity': true,
+          'notify_activity_reviews': true,
+          'notify_report_reviews': true,
+          'notify_event_reminders': true,
+        }),
         200,
       );
     }
@@ -60,6 +72,33 @@ Session fakeSession([List<http.Request>? requests]) {
           'profile_picture_url': 'https://example.com/profile-picture.png',
         }),
         200,
+      );
+    }
+    if (request.url.path == '/api/accounts/profile/2/preview/') {
+      return http.Response(
+        jsonEncode({
+          'id': 2,
+          'username': 'member',
+          'display_name': 'Example Member',
+          'is_private': true,
+          'is_following': false,
+          'is_follow_request_pending': followRequestPending,
+        }),
+        200,
+      );
+    }
+    if (request.url.path == '/api/accounts/profile/2/follow/' &&
+        request.method == 'POST') {
+      followRequestPending = true;
+      return http.Response(
+        jsonEncode({'is_following': false, 'follower_count': 0}),
+        200,
+      );
+    }
+    if (request.url.path == '/api/accounts/profile/2/') {
+      return http.Response(
+        jsonEncode({'detail': 'This profile is private.'}),
+        403,
       );
     }
     if (request.url.path == '/api/accounts/profile/1/followers/') {
@@ -303,7 +342,7 @@ void main() {
     await tester.ensureVisible(find.text('Notifikasi'));
     await tester.tap(find.text('Notifikasi'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Aktivitas event'));
     await tester.pumpAndSettle();
     expect(
       requests.any(
@@ -324,6 +363,143 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Kamu belum masuk'), findsOneWidget);
+  });
+
+  testWidgets('private profile shows preview and sends a follow request', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final session = fakeSession(requests);
+    await session.login('budi', 'benar');
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: session,
+        child: const MaterialApp(home: Scaffold(body: ProfilePage(userId: 2))),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Example Member'), findsOneWidget);
+    expect(find.text('@member'), findsOneWidget);
+    expect(
+      find.text(
+        'Profil bersifat privat sehingga hanya follower yang bisa lihat.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ikuti'), findsOneWidget);
+    expect(find.text('Aktivitas terbaru'), findsNothing);
+    expect(
+      requests.any(
+        (request) =>
+            request.url.path == '/api/activity/users/2/' ||
+            request.url.path == '/api/accounts/profile/2/',
+      ),
+      isFalse,
+    );
+
+    await tester.tap(find.text('Ikuti'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Permintaan terkirim'), findsOneWidget);
+    expect(
+      requests.any(
+        (request) =>
+            request.url.path == '/api/accounts/profile/2/follow/' &&
+            request.method == 'POST',
+      ),
+      isTrue,
+    );
+    expect(
+      requests.any((request) => request.url.path == '/api/activity/users/2/'),
+      isFalse,
+    );
+  });
+
+  testWidgets('privacy setting switches the account to private', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final session = fakeSession(requests);
+    await session.login('budi', 'benar');
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: session,
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Privasi'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Profil privat (hanya follower yang bisa melihat)'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(
+      requests.any(
+        (request) =>
+            request.url.path == '/api/accounts/settings/' &&
+            request.method == 'PATCH' &&
+            jsonDecode(request.body)['is_private'] == true,
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('notification preferences load and patch one setting', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final session = fakeSession(requests);
+    await session.login('budi', 'benar');
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: session,
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Notifikasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SwitchListTile), findsNWidgets(6));
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, 'Pengikut baru'),
+          )
+          .value,
+      isTrue,
+    );
+    await tester.tap(
+      find.widgetWithText(SwitchListTile, 'Komentar dan balasan'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      requests.any(
+        (request) =>
+            request.url.path == '/api/accounts/settings/' &&
+            request.method == 'PATCH' &&
+            jsonDecode(request.body)['notify_comments'] == false,
+      ),
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, 'Aktivitas event'),
+          )
+          .value,
+      isTrue,
+    );
   });
 
   testWidgets('registrasi memakai accounts endpoint lalu login', (
