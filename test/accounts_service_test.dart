@@ -28,6 +28,16 @@ void main() {
             {'id': 9, 'username': 'ana'},
           ]);
         }
+        if (request.url.path == '/api/accounts/profile/7/preview/') {
+          return jsonResponse({
+            'id': 7,
+            'username': 'ana',
+            'display_name': 'Ana',
+            'is_private': true,
+            'is_following': false,
+            'is_follow_request_pending': true,
+          });
+        }
         if (request.url.path == '/api/activity/users/7/' ||
             request.url.path == '/api/events/users/7/') {
           return jsonResponse([
@@ -200,6 +210,9 @@ void main() {
         '/api/events/users/7/',
         '/api/gamification/users/7/badges/',
       ]);
+      final preview = await service.getProfilePreview(7);
+      expect(preview['is_follow_request_pending'], isTrue);
+      expect(requests.last.url.path, '/api/accounts/profile/7/preview/');
     },
   );
 }

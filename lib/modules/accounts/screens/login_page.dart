@@ -83,10 +83,13 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: InputDecoration(
                       labelText: 'Password',
                       suffixIcon: IconButton(
+                        tooltip: _hidePassword
+                            ? 'Tampilkan password'
+                            : 'Sembunyikan password',
                         icon: Icon(
                           _hidePassword
-                              ? Icons.visibility
-                              : Icons.visibility_off,
+                              ? Icons.visibility_off
+                              : Icons.visibility,
                         ),
                         onPressed: () =>
                             setState(() => _hidePassword = !_hidePassword),

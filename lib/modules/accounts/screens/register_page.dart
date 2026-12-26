@@ -73,7 +73,7 @@ class _RegisterPageState extends State<RegisterPage> {
         suffixIcon: IconButton(
           tooltip: obscure ? 'Tampilkan password' : 'Sembunyikan password',
           icon: Icon(
-            obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
           ),
           onPressed: onVisibilityChanged,
         ),

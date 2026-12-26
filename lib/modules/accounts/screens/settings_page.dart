@@ -19,9 +19,45 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _activityVisible = true;
-  bool _notificationsEnabled = true;
+  bool _profilePrivate = false;
+  Map<String, bool> _notificationPreferences = {
+    for (final option in _notificationOptions) option.field: true,
+  };
   String? _profilePictureUrl;
+
+  static const _notificationOptions =
+      <({String field, String title, String description})>[
+        (
+          field: 'notify_new_followers',
+          title: 'Pengikut baru',
+          description: 'Saat seseorang menjadi follower yang diterima.',
+        ),
+        (
+          field: 'notify_comments',
+          title: 'Komentar dan balasan',
+          description: 'Komentar atau balasan di aktivitas dan event.',
+        ),
+        (
+          field: 'notify_event_activity',
+          title: 'Aktivitas event',
+          description: 'Peserta baru, event terbit, dan pengajuan aktivitas yang menunggu tinjauan.',
+        ),
+        (
+          field: 'notify_activity_reviews',
+          title: 'Tinjauan aktivitas',
+          description: 'Hasil verifikasi aktivitas event.',
+        ),
+        (
+          field: 'notify_report_reviews',
+          title: 'Tinjauan laporan',
+          description: 'Hasil verifikasi laporan.',
+        ),
+        (
+          field: 'notify_event_reminders',
+          title: 'Pengingat event',
+          description: 'Pengingat untuk event yang akan datang.',
+        ),
+      ];
 
   @override
   void initState() {
@@ -37,9 +73,11 @@ class _SettingsPageState extends State<SettingsPage> {
       final settings = await AccountsService(session.api).getSettings();
       if (!mounted) return;
       setState(() {
-        _activityVisible = !(settings['is_private'] as bool? ?? false);
-        _notificationsEnabled =
-            settings['notify_event_activity'] as bool? ?? _notificationsEnabled;
+        _profilePrivate = settings['is_private'] as bool? ?? false;
+        _notificationPreferences = {
+          for (final option in _notificationOptions)
+            option.field: settings[option.field] as bool? ?? true,
+        };
       });
     } on ApiException {
       // Keep the UI usable if account settings cannot be loaded.
@@ -222,20 +260,20 @@ class _SettingsPageState extends State<SettingsPage> {
                 _SettingsRow(
                   icon: Icons.lock_outline,
                   title: 'Privasi',
-                  subtitle: 'Kelola siapa yang melihat aktivitasmu',
+                  subtitle: 'Kelola siapa yang dapat melihat profilmu',
                   onTap: () => _showPreferenceDialog(
                     context,
                     title: 'Privasi',
-                    label: 'Tampilkan aktivitas di profil publik',
-                    value: _activityVisible,
+                    label: 'Profil privat (hanya follower yang bisa melihat)',
+                    value: _profilePrivate,
                     onChanged: (value) async {
                       final session = context.read<Session>();
                       final messenger = ScaffoldMessenger.of(context);
                       try {
                         await AccountsService(session.api)
-                            .updateSettings(fields: {'is_private': !value});
+                            .updateSettings(fields: {'is_private': value});
                         if (!mounted) return false;
-                        setState(() => _activityVisible = value);
+                        setState(() => _profilePrivate = value);
                         return true;
                       } on ApiException catch (e) {
                         if (mounted) {
@@ -252,32 +290,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 _SettingsRow(
                   icon: Icons.notifications_none,
                   title: 'Notifikasi',
-                  subtitle: 'Pilih pembaruan yang kamu terima',
-                  onTap: () => _showPreferenceDialog(
-                    context,
-                    title: 'Notifikasi',
-                    label: 'Terima notifikasi aktivitas',
-                    value: _notificationsEnabled,
-                    onChanged: (value) async {
-                      final session = context.read<Session>();
-                      final messenger = ScaffoldMessenger.of(context);
-                      try {
-                        await AccountsService(session.api).updateSettings(
-                          fields: {'notify_event_activity': value},
-                        );
-                        if (!mounted) return false;
-                        setState(() => _notificationsEnabled = value);
-                        return true;
-                      } on ApiException catch (e) {
-                        if (mounted) {
-                          messenger.showSnackBar(
-                            SnackBar(content: Text(e.message)),
-                          );
-                        }
-                        return false;
-                      }
-                    },
-                  ),
+                  subtitle: 'Atur jenis notifikasi yang kamu terima',
+                  onTap: _showNotificationPreferencesDialog,
                 ),
               ],
             ),
@@ -531,6 +545,66 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _showNotificationPreferencesDialog() async {
+    var changing = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Notifikasi'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final option in _notificationOptions)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(option.title),
+                      subtitle: Text(option.description),
+                      value: _notificationPreferences[option.field] ?? true,
+                      onChanged: changing
+                          ? null
+                          : (value) async {
+                              setDialogState(() => changing = true);
+                              await _updateNotificationPreference(
+                                option.field,
+                                value,
+                              );
+                              if (!dialogContext.mounted) return;
+                              setDialogState(() => changing = false);
+                            },
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Selesai'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _updateNotificationPreference(String field, bool value) async {
+    final session = context.read<Session>();
+    try {
+      await AccountsService(session.api).updateSettings(fields: {field: value});
+      if (!mounted) return;
+      setState(() => _notificationPreferences[field] = value);
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
   }
 
   Future<void> _confirmLogout() async {

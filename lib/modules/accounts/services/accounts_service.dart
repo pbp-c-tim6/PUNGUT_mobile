@@ -62,6 +62,12 @@ class AccountsService {
     return _asMap(response, 'profile');
   }
 
+  /// Loads the public profile summary and follow state for [userId].
+  Future<Map<String, dynamic>> getProfilePreview(int userId) async {
+    final response = await _api.get('${_profilePath(userId)}preview/');
+    return _asMap(response, 'profile preview');
+  }
+
   Future<List<Map<String, dynamic>>> getFollowers(int userId) async =>
       _asList(await _api.get('${_profilePath(userId)}followers/'), 'followers');
 
