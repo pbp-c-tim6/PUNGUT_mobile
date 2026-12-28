@@ -85,6 +85,16 @@ void main() {
       if (req.url.path == '/api/activity/') {
         return jsonResponse(mockActivitiesJson());
       }
+      if (req.url.path == '/api/accounts/profile/10/preview/') {
+        return jsonResponse({
+          'id': 10,
+          'username': 'kevin',
+          'display_name': 'Kevin Ryan',
+          'is_private': false,
+          'is_following': false,
+          'is_follow_request_pending': false,
+        });
+      }
       if (req.url.path == '/api/accounts/profile/10/') {
         return jsonResponse({
           'id': 10,
