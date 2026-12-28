@@ -201,6 +201,7 @@ void main() {
 
   testWidgets('navigasi bawah menampilkan halaman tiap modul', (tester) async {
     await tester.pumpWidget(PungutApp(session: fakeSession()));
+    await tester.pumpAndSettle();
 
     expect(find.byType(NavigationDestination), findsNWidgets(5));
     expect(find.text('Feed Aktivitas'), findsOneWidget);
@@ -249,6 +250,7 @@ void main() {
   testWidgets('login lalu logout dari tab Profil', (tester) async {
     final requests = <http.Request>[];
     await tester.pumpWidget(PungutApp(session: fakeSession(requests)));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Profil').last);
     await tester.pumpAndSettle();
@@ -534,6 +536,7 @@ void main() {
       api: ApiClient(tokenProvider: () => null, client: client),
     );
     await tester.pumpWidget(PungutApp(session: session));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Profil').last);
     await tester.pumpAndSettle();
