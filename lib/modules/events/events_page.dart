@@ -98,7 +98,21 @@ class _EventsPageState extends State<EventsPage> {
     final headerScene = _section == 2
         ? PungutScene.report
         : PungutScene.cleanup;
-    return NestedScrollView(
+    return Scaffold(
+      floatingActionButton: isLoggedIn && _section != 2
+          ? FloatingActionButton.extended(
+              heroTag: 'create_event',
+              onPressed: _openCreate,
+              backgroundColor: PungutColors.green,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: const Text(
+                'Buat Event',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            )
+          : null,
+      body: NestedScrollView(
       headerSliverBuilder: (_, _) => [
         SliverToBoxAdapter(
           child: Column(
@@ -118,8 +132,6 @@ class _EventsPageState extends State<EventsPage> {
                       subtitle: headerSubtitle,
                       scene: headerScene,
                       compact: true,
-                      actionLabel: isLoggedIn && _section != 2 ? 'Buat event' : null,
-                      onAction: isLoggedIn && _section != 2 ? _openCreate : null,
                     ),
                     const SizedBox(height: 8),
                     PungutSegmentedTabs(
@@ -139,6 +151,7 @@ class _EventsPageState extends State<EventsPage> {
         2 => const ReportsPage(),
         _ => _explore(),
       },
+      ),
     );
   }
 
