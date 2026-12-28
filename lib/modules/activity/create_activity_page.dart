@@ -9,6 +9,7 @@ import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/location_autocomplete_field.dart';
+import '../maps/maps_page.dart';
 
 /// Modul 4 - Form buat aktivitas baru (POST /api/activity/create/).
 class CreateActivityPage extends StatefulWidget {
@@ -36,6 +37,24 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
   String? _photoName;
   bool _submitting = false;
   String? _error;
+
+  Future<void> _pickLocation() async {
+    final selection = await Navigator.of(context).push<MapLocationSelection>(
+      MaterialPageRoute(
+        builder: (mapContext) => MapsPage(
+          onLocationSelected: (selection) =>
+              Navigator.of(mapContext).pop<MapLocationSelection>(selection),
+        ),
+      ),
+    );
+    if (selection == null || !mounted) return;
+    setState(() {
+      final name = selection.name?.trim();
+      _location.text = name?.isNotEmpty == true
+          ? name!
+          : '${selection.latitude.toStringAsFixed(5)}, ${selection.longitude.toStringAsFixed(5)}';
+    });
+  }
 
   @override
   void dispose() {
@@ -173,10 +192,19 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
                 controller: _location,
                 decoration: const InputDecoration(
                   labelText: 'Lokasi',
-                  hintText: 'Contoh: Greenway Trail',
+                  hintText: 'Contoh: Taman Suropati, Jakarta',
                   prefixIcon: Icon(Icons.place_outlined),
                 ),
                 textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 9),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _submitting ? null : _pickLocation,
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Pilih titik di peta'),
+                ),
               ),
               const SizedBox(height: 12),
               TextFormField(

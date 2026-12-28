@@ -5,7 +5,9 @@ import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/page_intro_header.dart';
+import '../accounts/screens/edit_profile_page.dart';
 import '../accounts/screens/profile_page.dart';
+import '../accounts/services/accounts_service.dart';
 import 'admin_dashboard_page.dart';
 import 'badges_page.dart';
 import 'dashboard_page.dart';
@@ -29,6 +31,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
 
   String _period = 'month';
   Leaderboard? _data;
+  String? _userNeighborhood;
   String? _error;
   bool _loading = true;
   bool? _wasLoggedIn;
@@ -40,8 +43,22 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
       _loading = true;
       _error = null;
     });
+    final session = context.read<Session>();
+    final user = session.user;
+    if (user == null) {
+      _userNeighborhood = null;
+    } else if (_period == 'neighborhood') {
+      try {
+        final profile = await AccountsService(session.api).getProfile(user.id);
+        if (mounted && request == _latestRequest) {
+          _userNeighborhood = (profile['neighborhood'] as String?)?.trim();
+        }
+      } on ApiException {
+        // Abaikan jika gagal memuat profil; leaderboard tetap dimuat.
+      }
+    }
     try {
-      final json = await context.read<Session>().api.get(
+      final json = await session.api.get(
         '/api/gamification/leaderboard/',
         query: {'period': _period},
       );
@@ -213,16 +230,66 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     }
     final data = _data!;
     if (data.needsNeighborhood) {
+      final currentUser = context.read<Session>().user;
       return [
         _Message(
           icon: Icons.location_city_outlined,
-          text: _wasLoggedIn == true
-              ? 'Isi lingkungan kamu di profil untuk melihat peringkat di lingkunganmu.'
+          text: currentUser != null
+              ? 'Isi kota atau kabupaten kamu di profil untuk melihat peringkat di lingkunganmu.'
               : 'Masuk untuk melihat peringkat di lingkunganmu.',
+          action: currentUser == null
+              ? null
+              : FilledButton.icon(
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => EditProfilePage(user: currentUser),
+                      ),
+                    );
+                    if (mounted) _load();
+                  },
+                  icon: const Icon(Icons.location_city_outlined, size: 18),
+                  label: const Text('Atur Kota / Kabupaten'),
+                ),
         ),
       ];
     }
     return [
+      if (_period == 'neighborhood' &&
+          _userNeighborhood != null &&
+          _userNeighborhood!.isNotEmpty) ...[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: PungutColors.softGreen,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: PungutColors.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 16,
+                  color: PungutColors.deepGreen,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Lingkungan Saya · $_userNeighborhood',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: PungutColors.deepGreen,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
       _SummaryCard(data: data),
       const SizedBox(height: 16),
       if (data.entries.isEmpty)

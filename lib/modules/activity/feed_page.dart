@@ -293,13 +293,17 @@ class _FeedPageState extends State<FeedPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Catat Aktivitas',
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'create_activity',
+        tooltip: 'Buat Aktivitas',
         onPressed: _openCreateActivity,
-        backgroundColor: PungutColors.deepGreen,
+        backgroundColor: PungutColors.green,
         foregroundColor: Colors.white,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text(
+          'Buat Aktivitas',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
