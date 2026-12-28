@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../core/api_client.dart';
 import '../../../core/session.dart';
 import '../../../core/theme.dart';
+import '../data/indonesia_cities.dart';
 import '../services/accounts_service.dart';
 import 'account_navigation_bar.dart';
 
@@ -112,6 +113,24 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _area.dispose();
     _website.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickCity() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => _CityPickerSheet(
+        initialValue: _area.text.trim(),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _area.text = picked;
+    });
   }
 
   bool _saving = false;
@@ -379,10 +398,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ).copyWith(counterText: ''),
             ),
             const SizedBox(height: 14),
-            _ProfileField(
-              label: 'Kawasan / Kelurahan',
+            _CityPickerField(
+              label: 'Kota / Kabupaten',
               controller: _area,
-              hint: 'Contoh: Menteng, Jakarta Pusat',
+              hint: 'Pilih kota atau kabupaten',
+              helper: 'Dipakai untuk peringkat Lingkungan Saya.',
+              onTap: _saving ? null : _pickCity,
             ),
             const SizedBox(height: 14),
             _ProfileField(
@@ -530,4 +551,219 @@ class _BackButton extends StatelessWidget {
     ),
     icon: const Icon(Icons.chevron_left, color: PungutColors.ink),
   );
+}
+
+class _CityPickerField extends StatelessWidget {
+  const _CityPickerField({
+    required this.label,
+    required this.controller,
+    required this.hint,
+    this.helper,
+    this.onTap,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String hint;
+  final String? helper;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          color: PungutColors.deepGreen,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: 6),
+      TextFormField(
+        controller: controller,
+        readOnly: true,
+        onTap: onTap,
+        decoration: _fieldDecoration(hint).copyWith(
+          prefixIcon: const Icon(
+            Icons.location_city_outlined,
+            size: 18,
+            color: PungutColors.green,
+          ),
+          suffixIcon: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: PungutColors.muted,
+          ),
+        ),
+      ),
+      if (helper != null) ...[
+        const SizedBox(height: 6),
+        Text(
+          helper!,
+          style: const TextStyle(color: PungutColors.muted, fontSize: 11),
+        ),
+      ],
+    ],
+  );
+}
+
+class _CityPickerSheet extends StatefulWidget {
+  const _CityPickerSheet({required this.initialValue});
+
+  final String initialValue;
+
+  @override
+  State<_CityPickerSheet> createState() => _CityPickerSheetState();
+}
+
+class _CityPickerSheetState extends State<_CityPickerSheet> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = _query.trim().toLowerCase();
+    final filtered = normalized.isEmpty
+        ? indonesiaCities
+        : indonesiaCities
+              .where((city) => city.toLowerCase().contains(normalized))
+              .toList();
+
+    final maxSheetHeight = MediaQuery.of(context).size.height * 0.78;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: PungutColors.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Pilih Kota / Kabupaten',
+                        style: TextStyle(
+                          color: PungutColors.ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (widget.initialValue.isNotEmpty)
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(''),
+                        child: const Text('Kosongkan'),
+                      ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  onChanged: (value) => setState(() => _query = value),
+                  decoration: _fieldDecoration(
+                    'Cari kota atau kabupaten...',
+                  ).copyWith(
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      size: 20,
+                      color: PungutColors.green,
+                    ),
+                    suffixIcon: _query.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(Icons.clear, size: 18),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Divider(height: 1, color: PungutColors.line),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'Kota atau kabupaten tidak ditemukan.',
+                            style: TextStyle(color: PungutColors.muted),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const Divider(
+                          height: 1,
+                          color: PungutColors.line,
+                        ),
+                        itemBuilder: (context, index) {
+                          final city = filtered[index];
+                          final isSelected =
+                              city.toLowerCase() ==
+                              widget.initialValue.toLowerCase();
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              city,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? PungutColors.deepGreen
+                                    : PungutColors.ink,
+                              ),
+                            ),
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle,
+                                    size: 18,
+                                    color: PungutColors.green,
+                                  )
+                                : null,
+                            onTap: () => Navigator.of(context).pop(city),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
