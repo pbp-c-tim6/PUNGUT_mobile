@@ -281,6 +281,52 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     }
   }
 
+  void _openImageViewer(String imageUrl) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4.0,
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white54,
+                    size: 56,
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: IconButton(
+                    tooltip: 'Tutup',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -328,53 +374,80 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _item.authorName,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: PungutColors.ink,
+                          child: GestureDetector(
+                            onTap: () => openUserProfile(context, _item.userId),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _item.authorName,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: PungutColors.ink,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                '@${_item.authorUsername} · ${_formatExactDate(_item.createdAt)}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: PungutColors.muted,
+                                Text(
+                                  '@${_item.authorUsername} · ${_formatExactDate(_item.createdAt)}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: PungutColors.muted,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
                     if (_item.photoUrl != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.network(
-                          _item.photoUrl!,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return Container(
-                              height: 200,
-                              width: double.infinity,
-                              color: PungutColors.softGreen,
-                              alignment: Alignment.center,
-                              child: const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: PungutColors.green,
+                      GestureDetector(
+                        onTap: () => _openImageViewer(_item.photoUrl!),
+                        child: Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.network(
+                                _item.photoUrl!,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                loadingBuilder: (context, child, progress) {
+                                  if (progress == null) return child;
+                                  return Container(
+                                    height: 200,
+                                    width: double.infinity,
+                                    color: PungutColors.softGreen,
+                                    alignment: Alignment.center,
+                                    child: const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: PungutColors.green,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                            Positioned(
+                              right: 10,
+                              bottom: 10,
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.zoom_out_map,
+                                  size: 16,
+                                  color: Colors.white,
                                 ),
                               ),
-                            );
-                          },
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -817,12 +890,17 @@ class _CommentEntry extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 6,
                 children: [
-                  Text(
-                    comment.authorName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      color: PungutColors.ink,
+                  GestureDetector(
+                    onTap: comment.userId == null
+                        ? null
+                        : () => openUserProfile(context, comment.userId!),
+                    child: Text(
+                      comment.authorName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: PungutColors.ink,
+                      ),
                     ),
                   ),
                   Text(
