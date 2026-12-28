@@ -1389,14 +1389,17 @@ class _EventProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _ProfileCard(
     icon: Icons.event_outlined,
-    title: event.title ?? 'Event clean-up',
-    subtitle:
-        event.locationName ?? event.description ?? 'Lokasi belum tersedia',
+    title: event.title.isNotEmpty ? event.title : 'Event clean-up',
+    subtitle: event.locationName.isNotEmpty
+        ? event.locationName
+        : event.description.isNotEmpty
+        ? event.description
+        : 'Lokasi belum tersedia',
     detail: [
       if (event.eventDate != null)
         event.eventDate!.toLocal().toString().split(' ').first,
-      if (event.lifecycleStatusLabel != null) event.lifecycleStatusLabel!,
-      if (event.organizer != null) 'Oleh ${event.organizer}',
+      if (event.lifecycleStatusLabel.isNotEmpty) event.lifecycleStatusLabel,
+      if (event.organizer.isNotEmpty) 'Oleh ${event.organizer}',
     ].join(' · '),
   );
 }
