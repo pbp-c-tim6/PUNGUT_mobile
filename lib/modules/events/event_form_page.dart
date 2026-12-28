@@ -7,6 +7,7 @@ import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/location_autocomplete_field.dart';
 import '../maps/maps_page.dart';
 import 'event_ui.dart';
 import 'image_upload_service.dart';
@@ -304,8 +305,8 @@ class _EventFormPageState extends State<EventFormPage> {
           _submitted
               ? 'Aksi berhasil'
               : _event == null
-              ? 'Buat event'
-              : 'Edit event',
+              ? 'Buat Event'
+              : 'Edit Event',
         ),
       ),
       body: _submitted
@@ -437,13 +438,21 @@ class _EventFormPageState extends State<EventFormPage> {
                             'Nama tempat atau alamat',
                             required: true,
                           ),
-                          TextFormField(
+                          LocationAutocompleteField(
                             controller: _location,
                             maxLength: 200,
                             decoration: const InputDecoration(
                               hintText: 'Contoh: Pantai Ancol, Jakarta Utara',
                               prefixIcon: Icon(Icons.location_on_outlined),
                             ),
+                            onSelected: (place) {
+                              setState(() {
+                                _latitude.text = place.latitude
+                                    .toStringAsFixed(6);
+                                _longitude.text = place.longitude
+                                    .toStringAsFixed(6);
+                              });
+                            },
                             validator: (value) =>
                                 !_draft &&
                                     (value == null || value.trim().isEmpty)
@@ -474,12 +483,24 @@ class _EventFormPageState extends State<EventFormPage> {
                               ),
                             ),
                           ],
+                          const SizedBox(height: 12),
                           ExpansionTile(
                             tilePadding: EdgeInsets.zero,
                             childrenPadding: EdgeInsets.zero,
-                            title: const Text('Koordinat manual (lanjutan)'),
+                            title: const Text(
+                              'Koordinat manual (lanjutan)',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: PungutColors.ink,
+                              ),
+                            ),
                             subtitle: const Text(
                               'Isi jika koordinat sudah diketahui',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: PungutColors.muted,
+                              ),
                             ),
                             children: [
                               Row(

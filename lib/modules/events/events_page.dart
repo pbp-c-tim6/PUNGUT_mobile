@@ -108,7 +108,6 @@ class _EventsPageState extends State<EventsPage> {
                 title: 'Event',
                 subtitle:
                     'Temukan dan ikuti kegiatan bersih-bersih lingkungan di seluruh Indonesia.',
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),

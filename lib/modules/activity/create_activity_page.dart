@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/location_autocomplete_field.dart';
 
 /// Modul 4 - Form buat aktivitas baru (POST /api/activity/create/).
 class CreateActivityPage extends StatefulWidget {
@@ -168,7 +169,7 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
                     (v == null || v.trim().isEmpty) ? 'Judul wajib diisi' : null,
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              LocationAutocompleteField(
                 controller: _location,
                 decoration: const InputDecoration(
                   labelText: 'Lokasi',

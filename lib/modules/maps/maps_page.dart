@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -10,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/location_autocomplete_field.dart';
 import '../../widgets/page_intro_header.dart';
 import 'models.dart';
 import 'widgets/add_location_dialog.dart';
@@ -51,6 +53,9 @@ class _MapsPageState extends State<MapsPage> {
   MapTileLayerStyle _tileStyle = MapTileLayerStyle.osmStandard;
   LatLng? _highlightedAreaCenter;
   bool _isGeocodingSearch = false;
+  Timer? _searchDebounce;
+  int _searchSeq = 0;
+  List<PlaceSuggestion> _areaSuggestions = const [];
 
   // Selected custom tapped coordinate + reverse geocoded name
   LatLng? _tappedCoordinate;
@@ -79,6 +84,7 @@ class _MapsPageState extends State<MapsPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _mapController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -250,11 +256,111 @@ class _MapsPageState extends State<MapsPage> {
     _mapController.move(LatLng(centerLat, centerLng), 12);
   }
 
+  void _onSearchChanged(String val) {
+    final trimmed = val.trim();
+    setState(() {
+      _searchQuery = trimmed;
+    });
+    _searchDebounce?.cancel();
+    if (trimmed.length < 3) {
+      if (_areaSuggestions.isNotEmpty || _isGeocodingSearch) {
+        setState(() {
+          _areaSuggestions = const [];
+          _isGeocodingSearch = false;
+        });
+      }
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 550), () {
+      _fetchAreaSuggestions(trimmed);
+    });
+  }
+
+  Future<void> _fetchAreaSuggestions(String query) async {
+    final seq = ++_searchSeq;
+    setState(() => _isGeocodingSearch = true);
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'format': 'json',
+        'addressdetails': '1',
+        'countrycodes': 'id',
+        'limit': '5',
+        'q': query,
+      });
+      final response = await http
+          .get(
+            uri,
+            headers: const {
+              'User-Agent': 'PUNGUT-Mobile/1.0 (https://pungut.cs.ui.ac.id)',
+              'Accept-Language': 'id,en',
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+      if (!mounted || seq != _searchSeq) return;
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is List) {
+          final results = decoded
+              .whereType<Map>()
+              .map(
+                (item) => PlaceSuggestion.fromNominatim(
+                  Map<String, dynamic>.from(item),
+                ),
+              )
+              .where((s) => s.displayName.isNotEmpty)
+              .toList();
+          setState(() {
+            _areaSuggestions = results;
+            _isGeocodingSearch = false;
+          });
+          return;
+        }
+      }
+      setState(() {
+        _areaSuggestions = const [];
+        _isGeocodingSearch = false;
+      });
+    } catch (_) {
+      if (!mounted || seq != _searchSeq) return;
+      setState(() {
+        _areaSuggestions = const [];
+        _isGeocodingSearch = false;
+      });
+    }
+  }
+
+  void _selectAreaSuggestion(PlaceSuggestion place) {
+    _searchDebounce?.cancel();
+    _searchSeq++;
+    FocusScope.of(context).unfocus();
+    final target = LatLng(place.latitude, place.longitude);
+    _searchController.value = TextEditingValue(
+      text: place.displayName,
+      selection: TextSelection.collapsed(offset: place.displayName.length),
+    );
+    setState(() {
+      _searchQuery = place.displayName;
+      _areaSuggestions = const [];
+      _isGeocodingSearch = false;
+      _highlightedAreaCenter = target;
+    });
+    _mapController.move(target, 14);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('📍 Berfokus ke daerah: ${place.title}'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   Future<void> _searchAreaNominatim(String query) async {
+    _searchDebounce?.cancel();
+    _searchSeq++;
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
       setState(() {
         _highlightedAreaCenter = null;
+        _areaSuggestions = const [];
       });
       _fitAllMarkers();
       return;
@@ -262,6 +368,7 @@ class _MapsPageState extends State<MapsPage> {
 
     setState(() {
       _isGeocodingSearch = true;
+      _areaSuggestions = const [];
     });
 
     try {
@@ -544,7 +651,7 @@ class _MapsPageState extends State<MapsPage> {
 
     return Scaffold(
       appBar: _isSelectionMode
-          ? AppBar(title: const Text('Pilih lokasi'))
+          ? AppBar(title: const Text('Pilih Lokasi'))
           : null,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -736,11 +843,7 @@ class _MapsPageState extends State<MapsPage> {
                                   vertical: 10,
                                 ),
                               ),
-                              onChanged: (val) {
-                                setState(() {
-                                  _searchQuery = val.trim();
-                                });
-                              },
+                              onChanged: _onSearchChanged,
                               onSubmitted: _searchAreaNominatim,
                             ),
                           ),
@@ -760,9 +863,13 @@ class _MapsPageState extends State<MapsPage> {
                             IconButton(
                               icon: const Icon(Icons.close, size: 18),
                               onPressed: () {
+                                _searchDebounce?.cancel();
+                                _searchSeq++;
                                 _searchController.clear();
                                 setState(() {
                                   _searchQuery = '';
+                                  _areaSuggestions = const [];
+                                  _isGeocodingSearch = false;
                                   _highlightedAreaCenter = null;
                                 });
                               },
@@ -785,6 +892,88 @@ class _MapsPageState extends State<MapsPage> {
                       ),
                     ),
                   ),
+                  if (_areaSuggestions.isNotEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: PungutColors.line),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x18000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                        itemCount: _areaSuggestions.length,
+                        separatorBuilder: (_, _) =>
+                            const Divider(height: 1, color: PungutColors.line),
+                        itemBuilder: (context, index) {
+                          final item = _areaSuggestions[index];
+                          return InkWell(
+                            onTap: () => _selectAreaSuggestion(item),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 2),
+                                    child: Icon(
+                                      Icons.place_outlined,
+                                      size: 18,
+                                      color: PungutColors.green,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13,
+                                            color: PungutColors.ink,
+                                          ),
+                                        ),
+                                        if (item.subtitle.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            item.subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: PungutColors.muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      ),
+                    ),
                   const SizedBox(height: 6),
 
                   // Horizontal Filter Chips (Type, Status, Category)

@@ -77,17 +77,19 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
       });
     }
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          const PageIntroHeader(
-            title: 'Peringkat',
-            subtitle:
-                'Apresiasi relawan dan komunitas paling aktif dalam aksi bersih lingkungan.',
-            padding: EdgeInsets.fromLTRB(0, 0, 0, 6),
-          ),
+    return Column(
+      children: [
+        const PageIntroHeader(
+          title: 'Peringkat',
+          subtitle:
+              'Apresiasi relawan dan komunitas paling aktif dalam aksi bersih lingkungan.',
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
           if (loggedIn) ...[
             OutlinedButton.icon(
               onPressed: () => Navigator.of(
@@ -161,8 +163,11 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
           ),
           const SizedBox(height: 4),
           ..._content(context.select<Session, int?>((s) => s.user?.id)),
-        ],
-      ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

@@ -147,7 +147,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Widget build(BuildContext context) {
     final event = _event;
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail event')),
+      appBar: AppBar(title: const Text('Detail Event')),
       body: _loading && event == null
           ? const Center(child: CircularProgressIndicator())
           : _error != null && event == null

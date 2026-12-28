@@ -107,7 +107,7 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
   Widget build(BuildContext context) {
     final report = _report;
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail laporan')),
+      appBar: AppBar(title: const Text('Detail Laporan')),
       body: _loading && report == null
           ? const Center(child: CircularProgressIndicator())
           : _error != null && report == null

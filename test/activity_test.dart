@@ -85,6 +85,16 @@ void main() {
       if (req.url.path == '/api/activity/') {
         return jsonResponse(mockActivitiesJson());
       }
+      if (req.url.path == '/api/accounts/profile/10/preview/') {
+        return jsonResponse({
+          'id': 10,
+          'username': 'kevin',
+          'display_name': 'Kevin Ryan',
+          'is_private': false,
+          'is_following': false,
+          'is_follow_request_pending': false,
+        });
+      }
       if (req.url.path == '/api/accounts/profile/10/') {
         return jsonResponse({
           'id': 10,
@@ -146,5 +156,225 @@ void main() {
 
     expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
     expect(calls, 2);
+  });
+
+  testWidgets(
+    'FeedPage tetap menampilkan tombol Filter dan Reset Filter saat filter Mengikuti kosong',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'auth_token': 'token_dummy',
+        'auth_user': jsonEncode({
+          'id': 1,
+          'username': 'kevin',
+          'display_name': 'Kevin',
+          'is_admin': false,
+        }),
+      });
+
+      final client = MockClient((req) async {
+        if (req.url.path == '/api/auth/me/') {
+          return jsonResponse({
+            'id': 1,
+            'username': 'kevin',
+            'display_name': 'Kevin',
+            'is_admin': false,
+          });
+        }
+        if (req.url.queryParameters['scope'] == 'following') {
+          return jsonResponse([]);
+        }
+        return jsonResponse(mockActivitiesJson());
+      });
+
+      final session = Session(
+        api: ApiClient(tokenProvider: () => 'token_dummy', client: client),
+      );
+      await session.restore();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: session,
+          child: MaterialApp(theme: buildPungutTheme(), home: const FeedPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Filter'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mengikuti'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Terapkan Filter'));
+      await tester.tap(find.text('Terapkan Filter'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Tidak ada aktivitas yang cocok dengan filter.'),
+        findsOneWidget,
+      );
+      expect(find.text('Reset Filter'), findsOneWidget);
+      expect(find.textContaining('Filter'), findsWidgets);
+
+      await tester.tap(find.text('Reset Filter'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
+    },
+  );
+
+  testWidgets('FeedPage pencarian dan filter minimal sampah bekerja', (
+    tester,
+  ) async {
+    final items = [
+      ...mockActivitiesJson(),
+      {
+        'id': 2,
+        'user_id': 11,
+        'author_name': 'Adit',
+        'author_username': 'adit',
+        'author_avatar_url': null,
+        'title': 'Bersih Sungai Ciliwung',
+        'description': 'Angkut sampah sungai.',
+        'location': 'Sungai Ciliwung',
+        'duration_minutes': 45,
+        'waste_collected': 12.5,
+        'volunteers_count': 5,
+        'distance_covered': 2.0,
+        'waste_category': 'plastic',
+        'category_label': 'Plastik',
+        'photo_url': null,
+        'views_count': 5,
+        'verification_status': 'not_required',
+        'event_title': null,
+        'like_count': 1,
+        'comment_count': 0,
+        'is_liked': false,
+        'created_at': DateTime.now().toIso8601String(),
+      },
+    ];
+    final client = MockClient((req) async => jsonResponse(items));
+
+    await tester.pumpWidget(wrap(const FeedPage(), client));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
+    expect(find.text('Bersih Sungai Ciliwung'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Ciliwung');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bersih Sungai Ciliwung'), findsOneWidget);
+    expect(find.text('Bersih Pantai Ancol'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bersih Pantai Ancol'), findsOneWidget);
+    expect(find.text('Bersih Sungai Ciliwung'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Filter'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('≥ 5 kg'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Terapkan Filter'));
+    await tester.tap(find.text('Terapkan Filter'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bersih Sungai Ciliwung'), findsOneWidget);
+    expect(find.text('Bersih Pantai Ancol'), findsNothing);
+  });
+
+  testWidgets('Tombol Ikuti/Batal Ikuti di profil publik memperbarui state', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'auth_token': 'token_dummy',
+      'auth_user': jsonEncode({
+        'id': 1,
+        'username': 'budi',
+        'display_name': 'Budi',
+        'is_admin': false,
+      }),
+    });
+
+    var following = false;
+    var followerCount = 0;
+
+    final client = MockClient((req) async {
+      if (req.url.path == '/api/auth/me/') {
+        return jsonResponse({
+          'id': 1,
+          'username': 'budi',
+          'display_name': 'Budi',
+          'is_admin': false,
+        });
+      }
+      if (req.url.path == '/api/activity/') {
+        return jsonResponse(mockActivitiesJson());
+      }
+      if (req.url.path == '/api/accounts/profile/10/preview/') {
+        return jsonResponse({
+          'id': 10,
+          'username': 'kevin',
+          'display_name': 'Kevin Ryan',
+          'is_private': false,
+          'is_following': following,
+          'is_follow_request_pending': false,
+        });
+      }
+      if (req.url.path == '/api/accounts/profile/10/') {
+        return jsonResponse({
+          'id': 10,
+          'username': 'kevin',
+          'display_name': 'Kevin Ryan',
+          'bio': 'Relawan',
+          'follower_count': followerCount,
+          'following_count': 0,
+          'is_following': following,
+        });
+      }
+      if (req.url.path == '/api/accounts/profile/10/follow/') {
+        following = !following;
+        followerCount = following ? 1 : 0;
+        return jsonResponse({
+          'is_following': following,
+          'follower_count': followerCount,
+        });
+      }
+      if (req.url.path == '/api/activity/users/10/') {
+        return jsonResponse([]);
+      }
+      return jsonResponse({'detail': 'Not found'}, 404);
+    });
+
+    final session = Session(
+      api: ApiClient(tokenProvider: () => 'token_dummy', client: client),
+    );
+    await session.restore();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: session,
+        child: MaterialApp(theme: buildPungutTheme(), home: const FeedPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(CircleAvatar).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ikuti'), findsOneWidget);
+    expect(find.text('0'), findsWidgets);
+
+    await tester.tap(find.text('Ikuti'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Batal Ikuti'), findsOneWidget);
+    expect(find.text('1'), findsWidgets);
   });
 }

@@ -62,6 +62,12 @@ class AccountsService {
     return _asMap(response, 'profile');
   }
 
+  /// Loads the public profile summary and follow state for [userId].
+  Future<Map<String, dynamic>> getProfilePreview(int userId) async {
+    final response = await _api.get('${_profilePath(userId)}preview/');
+    return _asMap(response, 'profile preview');
+  }
+
   Future<List<Map<String, dynamic>>> getFollowers(int userId) async =>
       _asList(await _api.get('${_profilePath(userId)}followers/'), 'followers');
 
@@ -85,12 +91,12 @@ class AccountsService {
     required Map<String, Object?> fields,
     Uint8List? profilePictureBytes,
     String? profilePictureFilename,
+    Uint8List? bannerBytes,
+    String? bannerFilename,
   }) async {
     final path = _profilePath(userId);
-    final Object? response;
-    if (profilePictureBytes == null) {
-      response = await _api.patch(path, body: fields);
-    } else {
+    final files = <http.MultipartFile>[];
+    if (profilePictureBytes != null) {
       if (profilePictureFilename == null || profilePictureFilename.isEmpty) {
         throw ArgumentError.value(
           profilePictureFilename,
@@ -98,6 +104,35 @@ class AccountsService {
           'A filename is required when uploading a profile picture.',
         );
       }
+      files.add(
+        http.MultipartFile.fromBytes(
+          'profile_picture',
+          profilePictureBytes,
+          filename: profilePictureFilename,
+        ),
+      );
+    }
+    if (bannerBytes != null) {
+      if (bannerFilename == null || bannerFilename.isEmpty) {
+        throw ArgumentError.value(
+          bannerFilename,
+          'bannerFilename',
+          'A filename is required when uploading a banner.',
+        );
+      }
+      files.add(
+        http.MultipartFile.fromBytes(
+          'banner',
+          bannerBytes,
+          filename: bannerFilename,
+        ),
+      );
+    }
+
+    final Object? response;
+    if (files.isEmpty) {
+      response = await _api.patch(path, body: fields);
+    } else {
       response = await _api.multipart(
         path,
         method: 'PATCH',
@@ -105,13 +140,7 @@ class AccountsService {
           for (final entry in fields.entries)
             if (entry.value != null) entry.key: entry.value.toString(),
         },
-        files: [
-          http.MultipartFile.fromBytes(
-            'profile_picture',
-            profilePictureBytes,
-            filename: profilePictureFilename,
-          ),
-        ],
+        files: files,
       );
     }
     return _asMap(response, 'updated profile');

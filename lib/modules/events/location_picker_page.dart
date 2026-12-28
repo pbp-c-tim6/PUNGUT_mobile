@@ -183,7 +183,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   Widget build(BuildContext context) {
     final point = _selectedPoint;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.readOnly ? 'Lokasi' : 'Pilih lokasi')),
+      appBar: AppBar(title: Text(widget.readOnly ? 'Lokasi' : 'Pilih Lokasi')),
       body: SafeArea(
         top: false,
         child: Column(

@@ -49,6 +49,8 @@ class _FeedFilter {
     this.dateRange = _DateRangeFilter.all,
     this.onlyWithPhoto = false,
     this.minOneLike = false,
+    this.minWaste = 0,
+    this.query = '',
   });
 
   final _ScopeFilter scope;
@@ -56,6 +58,8 @@ class _FeedFilter {
   final _DateRangeFilter dateRange;
   final bool onlyWithPhoto;
   final bool minOneLike;
+  final double minWaste;
+  final String query;
 
   int get activeFilterCount {
     var count = 0;
@@ -63,16 +67,50 @@ class _FeedFilter {
     if (dateRange != _DateRangeFilter.all) count++;
     if (onlyWithPhoto) count++;
     if (minOneLike) count++;
+    if (minWaste > 0) count++;
+    if (query.trim().isNotEmpty) count++;
     return count;
   }
 
   bool get isModified => sort != _ActivitySort.newest || activeFilterCount > 0;
 
+  _FeedFilter copyWith({
+    _ScopeFilter? scope,
+    _ActivitySort? sort,
+    _DateRangeFilter? dateRange,
+    bool? onlyWithPhoto,
+    bool? minOneLike,
+    double? minWaste,
+    String? query,
+  }) {
+    return _FeedFilter(
+      scope: scope ?? this.scope,
+      sort: sort ?? this.sort,
+      dateRange: dateRange ?? this.dateRange,
+      onlyWithPhoto: onlyWithPhoto ?? this.onlyWithPhoto,
+      minOneLike: minOneLike ?? this.minOneLike,
+      minWaste: minWaste ?? this.minWaste,
+      query: query ?? this.query,
+    );
+  }
+
   List<ActivityItem> apply(List<ActivityItem> items) {
     final now = DateTime.now();
     final startOfToday = DateTime(now.year, now.month, now.day);
+    final q = query.trim().toLowerCase();
 
     final filtered = items.where((item) {
+      if (q.isNotEmpty) {
+        final matches =
+            item.title.toLowerCase().contains(q) ||
+            item.location.toLowerCase().contains(q) ||
+            item.description.toLowerCase().contains(q) ||
+            item.authorName.toLowerCase().contains(q);
+        if (!matches) return false;
+      }
+      if (minWaste > 0 && item.wasteCollected < minWaste) {
+        return false;
+      }
       if (onlyWithPhoto && (item.photoUrl == null || item.photoUrl!.isEmpty)) {
         return false;
       }
@@ -130,6 +168,13 @@ class _FeedPageState extends State<FeedPage> {
   _FeedFilter _filter = const _FeedFilter();
   int _tabIndex = 0; // 0 = Home, 1 = Likes
   final Set<int> _likingIds = {};
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -306,7 +351,9 @@ class _FeedPageState extends State<FeedPage> {
                 }
 
                 final rawActivities = _items ?? snapshot.data ?? const [];
-                if (rawActivities.isEmpty) {
+                if (rawActivities.isEmpty &&
+                    !_filter.isModified &&
+                    _tabIndex == 0) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -363,18 +410,30 @@ class _FeedPageState extends State<FeedPage> {
                           return _FeedSubHeader(
                             activityCount: activities.length,
                             filter: _filter,
+                            searchController: _searchCtrl,
+                            onSearchChanged: (value) {
+                              setState(() {
+                                _filter = _filter.copyWith(query: value);
+                              });
+                            },
                             onTapFilter: _openFilterSheet,
                           );
                         }
                         if (activities.isEmpty) {
+                          final isLikesEmpty =
+                              _tabIndex == 1 && !_filter.isModified;
                           return _FilteredEmptyState(
-                            message: _tabIndex == 1 && !_filter.isModified
+                            icon: isLikesEmpty
+                                ? Icons.thumb_up_outlined
+                                : Icons.filter_alt_off_outlined,
+                            message: isLikesEmpty
                                 ? 'Belum ada aktivitas yang kamu sukai.'
                                 : 'Tidak ada aktivitas yang cocok dengan filter.',
                             showReset: _filter.isModified,
                             onReset: () async {
                               final needRefresh =
                                   _filter.scope != _ScopeFilter.all;
+                              _searchCtrl.clear();
                               setState(() => _filter = const _FeedFilter());
                               if (needRefresh) await _refresh();
                             },
@@ -430,7 +489,6 @@ class _FeedTopTabs extends StatelessWidget {
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(
-          top: BorderSide(color: PungutColors.line),
           bottom: BorderSide(color: PungutColors.line),
         ),
       ),
@@ -439,7 +497,7 @@ class _FeedTopTabs extends StatelessWidget {
           Expanded(
             child: _FeedTabItem(
               icon: selectedIndex == 0 ? Icons.home : Icons.home_outlined,
-              label: 'Home',
+              label: 'Beranda',
               selected: selectedIndex == 0,
               onTap: () => onSelect(0),
             ),
@@ -449,7 +507,7 @@ class _FeedTopTabs extends StatelessWidget {
               icon: selectedIndex == 1
                   ? Icons.thumb_up
                   : Icons.thumb_up_outlined,
-              label: 'Likes',
+              label: 'Disukai',
               selected: selectedIndex == 1,
               onTap: () => onSelect(1),
             ),
@@ -512,11 +570,15 @@ class _FeedSubHeader extends StatelessWidget {
   const _FeedSubHeader({
     required this.activityCount,
     required this.filter,
+    required this.searchController,
+    required this.onSearchChanged,
     required this.onTapFilter,
   });
 
   final int activityCount;
   final _FeedFilter filter;
+  final TextEditingController searchController;
+  final ValueChanged<String> onSearchChanged;
   final VoidCallback onTapFilter;
 
   @override
@@ -529,58 +591,104 @@ class _FeedSubHeader extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
         children: [
-          Text(
-            filter.activeFilterCount > 0
-                ? '$activityCount hasil ditemukan'
-                : '$activityCount aktivitas',
-            style: text.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: PungutColors.ink,
+          TextField(
+            controller: searchController,
+            onChanged: onSearchChanged,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Cari judul atau lokasi aktivitas...',
+              prefixIcon: const Icon(
+                Icons.search,
+                size: 20,
+                color: PungutColors.muted,
+              ),
+              suffixIcon: filter.query.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Hapus pencarian',
+                      onPressed: () {
+                        searchController.clear();
+                        onSearchChanged('');
+                      },
+                      icon: const Icon(Icons.close, size: 18),
+                    )
+                  : null,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: PungutColors.line),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: PungutColors.line),
+              ),
             ),
           ),
-          InkWell(
-            onTap: onTapFilter,
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: filter.isModified
-                    ? PungutColors.softGreen
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: filter.isModified
-                      ? PungutColors.green
-                      : PungutColors.line,
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                filter.activeFilterCount > 0
+                    ? '$activityCount hasil ditemukan'
+                    : '$activityCount aktivitas',
+                style: text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: PungutColors.ink,
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.tune,
-                    size: 14,
-                    color: filter.isModified
-                        ? PungutColors.deepGreen
-                        : PungutColors.ink,
+              InkWell(
+                onTap: onTapFilter,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
+                  decoration: BoxDecoration(
+                    color: filter.isModified
+                        ? PungutColors.softGreen
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
                       color: filter.isModified
-                          ? PungutColors.deepGreen
-                          : PungutColors.ink,
-                      fontWeight: FontWeight.w500,
+                          ? PungutColors.green
+                          : PungutColors.line,
                     ),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.tune,
+                        size: 14,
+                        color: filter.isModified
+                            ? PungutColors.deepGreen
+                            : PungutColors.ink,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: filter.isModified
+                              ? PungutColors.deepGreen
+                              : PungutColors.ink,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -604,6 +712,7 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
   late _DateRangeFilter _dateRange = widget.initial.dateRange;
   late bool _onlyWithPhoto = widget.initial.onlyWithPhoto;
   late bool _minOneLike = widget.initial.minOneLike;
+  late double _minWaste = widget.initial.minWaste;
 
   void _reset() {
     setState(() {
@@ -612,6 +721,7 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
       _dateRange = _DateRangeFilter.all;
       _onlyWithPhoto = false;
       _minOneLike = false;
+      _minWaste = 0;
     });
   }
 
@@ -733,6 +843,31 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
               ),
               const SizedBox(height: 16),
               Text(
+                'Minimal Sampah Terkumpul',
+                style: text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: PungutColors.ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final option in const [
+                    (0.0, 'Semua'),
+                    (5.0, '≥ 5 kg'),
+                    (10.0, '≥ 10 kg'),
+                  ])
+                    _buildChip(
+                      label: option.$2,
+                      selected: _minWaste == option.$1,
+                      onTap: () => setState(() => _minWaste = option.$1),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
                 'Opsi Tambahan',
                 style: text.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
@@ -791,6 +926,8 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
                           dateRange: _dateRange,
                           onlyWithPhoto: _onlyWithPhoto,
                           minOneLike: _minOneLike,
+                          minWaste: _minWaste,
+                          query: widget.initial.query,
                         ),
                       ),
                       style: FilledButton.styleFrom(
@@ -815,27 +952,35 @@ class _FilterBottomSheetState extends State<_FilterBottomSheet> {
 
 class _FilteredEmptyState extends StatelessWidget {
   const _FilteredEmptyState({
+    required this.icon,
     required this.message,
     required this.showReset,
     required this.onReset,
   });
 
+  final IconData icon;
   final String message;
   final bool showReset;
   final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: PungutColors.line),
+      ),
       child: Column(
         children: [
-          const Icon(
-            Icons.filter_alt_off_outlined,
-            size: 48,
-            color: PungutColors.muted,
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: PungutColors.softGreen,
+            child: Icon(icon, size: 28, color: PungutColors.green),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
             message,
             textAlign: TextAlign.center,
@@ -897,12 +1042,12 @@ class _ActivityCard extends StatelessWidget {
   String _relativeTime(DateTime date) {
     final diff = DateTime.now().difference(date);
     if (diff.inMinutes < 1) return 'Baru saja';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m lalu';
-    if (diff.inHours < 24) return '${diff.inHours}j lalu';
-    if (diff.inDays < 7) return '${diff.inDays}h lalu';
-    if (diff.inDays < 30) return '${diff.inDays ~/ 7} mgg lalu';
-    if (diff.inDays < 365) return '${diff.inDays ~/ 30} bln lalu';
-    return '${diff.inDays ~/ 365} thn lalu';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+    if (diff.inDays < 7) return '${diff.inDays} hari lalu';
+    if (diff.inDays < 30) return '${diff.inDays ~/ 7} minggu lalu';
+    if (diff.inDays < 365) return '${diff.inDays ~/ 30} bulan lalu';
+    return '${diff.inDays ~/ 365} tahun lalu';
   }
 
   @override
@@ -1001,6 +1146,23 @@ class _ActivityCard extends StatelessWidget {
                         height: 180,
                         width: double.infinity,
                         fit: BoxFit.cover,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return Container(
+                            height: 180,
+                            width: double.infinity,
+                            color: PungutColors.softGreen,
+                            alignment: Alignment.center,
+                            child: const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: PungutColors.green,
+                              ),
+                            ),
+                          );
+                        },
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
@@ -1032,11 +1194,51 @@ class _ActivityCard extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
 
+              // Badge Event jika aktivitas tidak memiliki foto
+              if (item.photoUrl == null && item.eventTitle != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PungutColors.softGreen,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: PungutColors.line),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.event_outlined,
+                        size: 13,
+                        color: PungutColors.green,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          'Bagian dari: ${item.eventTitle!}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: PungutColors.deepGreen,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+
               // Judul & Deskripsi
               Text(
                 item.title,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontFamily: 'serif',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
                   color: PungutColors.ink,
                 ),
               ),
@@ -1068,6 +1270,10 @@ class _ActivityCard extends StatelessWidget {
                   _InfoPill(
                     icon: Icons.group_outlined,
                     label: '${item.volunteersCount} relawan',
+                  ),
+                  _InfoPill(
+                    icon: Icons.visibility_outlined,
+                    label: '${item.viewsCount} dilihat',
                   ),
                 ],
               ),

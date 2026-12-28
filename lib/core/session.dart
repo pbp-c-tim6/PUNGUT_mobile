@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -12,26 +13,32 @@ class CurrentUser {
     required this.username,
     required this.displayName,
     required this.isAdmin,
+    this.profilePictureUrl,
   });
 
   final int id;
   final String username;
   final String displayName;
   final bool isAdmin;
+  final String? profilePictureUrl;
 
   factory CurrentUser.fromJson(Map<String, dynamic> json) => CurrentUser(
     id: json['id'] as int,
     username: json['username'] as String,
     displayName:
-        (json['display_name'] as String?) ?? json['username'] as String,
+        (json['display_name'] as String?) ?? userOrFallback(json['username']),
     isAdmin: (json['is_admin'] as bool?) ?? false,
+    profilePictureUrl: json['profile_picture_url'] as String?,
   );
+
+  static String userOrFallback(Object? value) => value?.toString() ?? '';
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'username': username,
     'display_name': displayName,
     'is_admin': isAdmin,
+    if (profilePictureUrl != null) 'profile_picture_url': profilePictureUrl,
   };
 }
 
@@ -76,16 +83,52 @@ class Session extends ChangeNotifier {
   Future<void> refreshUser() async {
     try {
       final data = await api.get('/api/auth/me/') as Map<String, dynamic>;
-      _user = CurrentUser.fromJson(data);
+      final existingPicture = _user?.profilePictureUrl;
+      final parsed = CurrentUser.fromJson(data);
+      _user = CurrentUser(
+        id: parsed.id,
+        username: parsed.username,
+        displayName: parsed.displayName,
+        isAdmin: parsed.isAdmin,
+        profilePictureUrl: parsed.profilePictureUrl ?? existingPicture,
+      );
       await _save();
       notifyListeners();
+      unawaited(_refreshProfilePicture(parsed.id));
     } on ApiException {
       // Offline: tetap pakai data tersimpan.
     }
   }
 
+  Future<void> _refreshProfilePicture(int userId) async {
+    try {
+      final profile =
+          await api.get('/api/accounts/profile/$userId/')
+              as Map<String, dynamic>;
+      final url = (profile['profile_picture_url'] as String?)?.trim();
+      final user = _user;
+      if (user == null || user.id != userId) return;
+      final normalized = (url != null && url.isNotEmpty) ? url : null;
+      if (normalized == user.profilePictureUrl) return;
+      _user = CurrentUser(
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        isAdmin: user.isAdmin,
+        profilePictureUrl: normalized,
+      );
+      await _save();
+      notifyListeners();
+    } catch (_) {
+      // Abaikan jika endpoint profil gagal atau belum tersedia.
+    }
+  }
+
   /// Memperbarui data ringkas yang ditampilkan aplikasi setelah profil berubah.
-  Future<void> updateCurrentUser({required String displayName}) async {
+  Future<void> updateCurrentUser({
+    required String displayName,
+    String? profilePictureUrl,
+  }) async {
     final user = _user;
     if (user == null) return;
     _user = CurrentUser(
@@ -93,6 +136,7 @@ class Session extends ChangeNotifier {
       username: user.username,
       displayName: displayName,
       isAdmin: user.isAdmin,
+      profilePictureUrl: profilePictureUrl ?? user.profilePictureUrl,
     );
     await _save();
     notifyListeners();
@@ -108,6 +152,7 @@ class Session extends ChangeNotifier {
     _user = CurrentUser.fromJson(data['user'] as Map<String, dynamic>);
     await _save();
     notifyListeners();
+    unawaited(_refreshProfilePicture(_user!.id));
   }
 
   /// Membuat akun baru, lalu langsung masuk ke aplikasi.

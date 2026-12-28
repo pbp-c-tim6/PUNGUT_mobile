@@ -34,7 +34,6 @@ flutter:
 
   assets:
     - assets/images/pungut_logo.png
-    - assets/images/Background.png
 
 flutter_launcher_icons:
   android: true

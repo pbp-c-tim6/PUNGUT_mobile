@@ -40,10 +40,13 @@ ThemeData buildPungutTheme() {
       backgroundColor: PungutColors.background,
       foregroundColor: PungutColors.ink,
       surfaceTintColor: Colors.transparent,
+      shape: Border(
+        bottom: BorderSide(color: Color(0x24000000), width: 0.8),
+      ),
       titleTextStyle: TextStyle(
         fontFamily: 'serif',
         fontSize: 22,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         color: PungutColors.ink,
       ),
     ),

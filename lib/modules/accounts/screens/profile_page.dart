@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
+import '../../../core/config.dart';
 import '../../../core/session.dart';
 import '../../../core/theme.dart';
 import '../../activity/models.dart';
@@ -43,13 +44,18 @@ class _ProfilePageState extends State<ProfilePage> {
   static const _sections = ['Aktivitas', 'Event', 'Lencana', 'Tentang'];
   int _selectedSection = 0;
   Map<String, dynamic>? _profile;
+  Map<String, dynamic>? _profilePreview;
   int? _profileUserId;
+  bool _privateProfileRestricted = false;
+  bool _followActionLoading = false;
   List<ActivityItem>? _activities;
   List<CleanupEvent>? _userEvents;
   BadgeOverview? _badges;
+  bool _profileLoading = false;
   bool _activitiesLoading = false;
   bool _eventsLoading = false;
   bool _badgesLoading = false;
+  String? _profileError;
   String? _activitiesError;
   String? _eventsError;
   String? _badgesError;
@@ -63,6 +69,11 @@ class _ProfilePageState extends State<ProfilePage> {
     if (userId != _profileUserId) {
       _profileUserId = userId;
       _profile = null;
+      _profilePreview = null;
+      _privateProfileRestricted = false;
+      _followActionLoading = false;
+      _profileLoading = userId != null;
+      _profileError = null;
       _activities = null;
       _userEvents = null;
       _badges = null;
@@ -71,10 +82,11 @@ class _ProfilePageState extends State<ProfilePage> {
       _badgesError = null;
       if (userId != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _loadProfile(userId);
-          _loadActivities(userId);
-          if (_selectedSection == 1) _loadEvents(userId);
-          if (_selectedSection == 2) _loadBadges(userId);
+          _loadProfile(userId).then((_) {
+            if (!mounted || _privateProfileRestricted) return;
+            if (_selectedSection == 1) _loadEvents(userId);
+            if (_selectedSection == 2) _loadBadges(userId);
+          });
         });
       }
     }
@@ -82,20 +94,172 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _loadProfile(int userId) async {
     final session = context.read<Session>();
+    final isOwnProfile = session.user?.id == userId;
+    if (mounted) {
+      setState(() {
+        _profileLoading = true;
+        _profileError = null;
+        if (!isOwnProfile) {
+          _profile = null;
+          _profilePreview = null;
+          _privateProfileRestricted = false;
+          _activities = null;
+          _userEvents = null;
+          _badges = null;
+          _activitiesError = null;
+          _eventsError = null;
+          _badgesError = null;
+        } else {
+          _profilePreview = null;
+          _privateProfileRestricted = false;
+        }
+      });
+    }
     try {
-      final profile = await AccountsService(session.api).getProfile(userId);
+      final service = AccountsService(session.api);
+      if (!isOwnProfile) {
+        final preview = await service.getProfilePreview(userId);
+        if (!mounted || _profileUserId != userId) return;
+        final isPrivate = preview['is_private'] as bool? ?? false;
+        final isFollowing = preview['is_following'] as bool? ?? false;
+        setState(() {
+          _profilePreview = preview;
+          _privateProfileRestricted = isPrivate && !isFollowing;
+        });
+        if (isPrivate && !isFollowing) {
+          setState(() => _profileLoading = false);
+          return;
+        }
+      }
+
+      final profile = await service.getProfile(userId);
       if (!mounted || _profileUserId != userId) return;
-      setState(() => _profile = profile);
-    } on ApiException {
-      // Session data remains available as a fallback for the signed-in user.
+      setState(() {
+        _profile = profile;
+        _profileLoading = false;
+        _profileError = null;
+      });
+      if (session.user?.id == userId) {
+        final name = (profile['display_name'] as String?)?.trim();
+        await session.updateCurrentUser(
+          displayName: (name != null && name.isNotEmpty)
+              ? name
+              : (session.user?.displayName ?? ''),
+          profilePictureUrl: (profile['profile_picture_url'] as String?) ?? '',
+        );
+      }
+      await _loadActivities(userId);
+    } on ApiException catch (e) {
+      if (!mounted || _profileUserId != userId) return;
+      setState(() {
+        _profileLoading = false;
+        if (_profile == null) _profileError = e.message;
+      });
     }
   }
 
+  Future<void> _refreshProfile(int userId) async {
+    await _loadProfile(userId);
+    if (!mounted || _privateProfileRestricted) return;
+    if (_selectedSection == 1) await _loadEvents(userId);
+    if (_selectedSection == 2) await _loadBadges(userId);
+  }
+
+  Future<void> _followPrivateProfile(int userId) async {
+    final session = context.read<Session>();
+    if (session.user == null) {
+      final loggedIn = await Navigator.of(context)
+          .push<bool>(MaterialPageRoute(builder: (_) => const LoginPage()));
+      if (loggedIn == true && mounted) await _loadProfile(userId);
+      return;
+    }
+
+    setState(() => _followActionLoading = true);
+    try {
+      await AccountsService(session.api).toggleFollow(userId);
+      if (mounted) await _loadProfile(userId);
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _followActionLoading = false);
+    }
+  }
+
+  static const _defaultBannerUrl =
+      'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=1600&q=80';
+
+  Widget _buildDefaultBanner() {
+    final fallback = Container(
+      color: PungutColors.deepGreen,
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.eco_outlined,
+        color: Colors.white70,
+        size: 48,
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.network(
+          _defaultBannerUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xB31D4223), Color(0x474B774A)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBannerImage({String? bannerUrl, Uint8List? localBytes}) {
+    if (localBytes != null) {
+      return Image.memory(localBytes, fit: BoxFit.cover);
+    }
+    final trimmed = bannerUrl?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) {
+      return Image.network(
+        AppConfig.absoluteUrl(trimmed),
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return Container(
+            color: PungutColors.softGreen,
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: PungutColors.green,
+              ),
+            ),
+          );
+        },
+        errorBuilder: (_, _, _) => _buildDefaultBanner(),
+      );
+    }
+    return _buildDefaultBanner();
+  }
+
   Future<void> _showBannerEditor() async {
+    final userId = _profileUserId;
+    if (userId == null) return;
+    final currentBannerUrl = (_profile?['banner_url'] as String?)?.trim();
     Uint8List? selectedBytes;
+    String? selectedFilename;
     String? error;
     var picking = false;
-    final updatedBanner = await showModalBottomSheet<Uint8List>(
+    var saving = false;
+    final didUpdate = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -121,14 +285,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   borderRadius: BorderRadius.circular(14),
                   child: SizedBox(
                     height: 170,
-                    child: selectedBytes != null
-                        ? Image.memory(selectedBytes!, fit: BoxFit.cover)
-                        : _bannerBytes != null
-                        ? Image.memory(_bannerBytes!, fit: BoxFit.cover)
-                        : Image.asset(
-                            'assets/images/Background.png',
-                            fit: BoxFit.cover,
-                          ),
+                    child: _buildBannerImage(
+                      bannerUrl: currentBannerUrl,
+                      localBytes: selectedBytes ?? _bannerBytes,
+                    ),
                   ),
                 ),
                 if (error != null) ...[
@@ -142,7 +302,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  onPressed: picking
+                  onPressed: picking || saving
                       ? null
                       : () async {
                           setModalState(() {
@@ -161,6 +321,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                 error = 'Ukuran gambar maksimal 5 MB.';
                               } else {
                                 selectedBytes = bytes;
+                                selectedFilename = file.name.isNotEmpty
+                                    ? file.name
+                                    : 'banner.jpg';
                               }
                             }
                           } on Exception catch (exception) {
@@ -180,23 +343,88 @@ class _ProfilePageState extends State<ProfilePage> {
                     picking ? 'Memilih gambar...' : 'Pilih foto dari galeri',
                   ),
                 ),
+                if (currentBannerUrl != null &&
+                    currentBannerUrl.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: saving || picking
+                        ? null
+                        : () async {
+                            setModalState(() {
+                              saving = true;
+                              error = null;
+                            });
+                            try {
+                              await AccountsService(
+                                context.read<Session>().api,
+                              ).updateProfile(
+                                    userId,
+                                    fields: const {'use_default_banner': true},
+                                  );
+                              if (modalContext.mounted) {
+                                Navigator.of(modalContext).pop(true);
+                              }
+                            } on ApiException catch (e) {
+                              setModalState(() {
+                                error = e.message;
+                                saving = false;
+                              });
+                            }
+                          },
+                    child: const Text('Gunakan banner default'),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
                       child: TextButton(
-                        onPressed: () => Navigator.of(modalContext).pop(),
+                        onPressed: saving
+                            ? null
+                            : () => Navigator.of(modalContext).pop(),
                         child: const Text('Batal'),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton(
-                        onPressed: selectedBytes == null
+                        onPressed: selectedBytes == null || saving
                             ? null
-                            : () =>
-                                  Navigator.of(modalContext).pop(selectedBytes),
-                        child: const Text('Terapkan banner'),
+                            : () async {
+                                setModalState(() {
+                                  saving = true;
+                                  error = null;
+                                });
+                                try {
+                                  await AccountsService(
+                                    context.read<Session>().api,
+                                  ).updateProfile(
+                                    userId,
+                                    fields: const {},
+                                    bannerBytes: selectedBytes,
+                                    bannerFilename:
+                                        selectedFilename ?? 'banner.jpg',
+                                  );
+                                  if (modalContext.mounted) {
+                                    Navigator.of(modalContext).pop(true);
+                                  }
+                                } on ApiException catch (e) {
+                                  setModalState(() {
+                                    error = e.message;
+                                    saving = false;
+                                  });
+                                }
+                              },
+                        child: saving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Terapkan banner'),
                       ),
                     ),
                   ],
@@ -207,8 +435,9 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
-    if (updatedBanner != null && mounted) {
-      setState(() => _bannerBytes = updatedBanner);
+    if (didUpdate == true && mounted) {
+      setState(() => _bannerBytes = null);
+      await _loadProfile(userId);
     }
   }
 
@@ -305,6 +534,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _selectSection(int index, int userId) {
+    if (_privateProfileRestricted) return;
     setState(() => _selectedSection = index);
     if (index == 0 && _activities == null && !_activitiesLoading) {
       _loadActivities(userId);
@@ -316,6 +546,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _showFollowerDetails() async {
+    if (_privateProfileRestricted) return;
     final profile = _profile ?? const <String, dynamic>{};
     final userId = _profileUserId;
     if (userId == null) return;
@@ -440,9 +671,62 @@ class _ProfilePageState extends State<ProfilePage> {
     final userId = _profileUserId;
     if (userId == null) return _buildSignedOut(context);
 
+    final isOwnProfile = sessionUser?.id == userId;
+    if (!isOwnProfile && _profile == null) {
+      if (_profileError != null) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.person_off_outlined,
+                  size: 44,
+                  color: PungutColors.muted,
+                ),
+                const SizedBox(height: 10),
+                Text(_profileError!, textAlign: TextAlign.center),
+                const SizedBox(height: 14),
+                FilledButton.tonal(
+                  onPressed: () => _refreshProfile(userId),
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      if (_profileLoading) {
+        return const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: PungutColors.green),
+              SizedBox(height: 12),
+              Text(
+                'Memuat profil...',
+                style: TextStyle(color: PungutColors.muted),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+
+    if (!isOwnProfile && _privateProfileRestricted && _profilePreview != null) {
+      return _buildPrivateProfile(
+        userId,
+        _profilePreview!,
+        isSignedIn: sessionUser != null,
+      );
+    }
+
     final profile = _profile ?? const <String, dynamic>{};
     final profileName = (profile['display_name'] as String?)?.trim();
-    final sessionName = sessionUser?.displayName.trim() ?? '';
+    final sessionName = isOwnProfile
+        ? (sessionUser?.displayName.trim() ?? '')
+        : '';
     final displayName = profileName != null && profileName.isNotEmpty
         ? profileName
         : sessionName.isNotEmpty
@@ -451,13 +735,14 @@ class _ProfilePageState extends State<ProfilePage> {
     final profileUsername = profile['username'] as String?;
     final username = profileUsername?.isNotEmpty == true
         ? profileUsername!
-        : sessionUser?.username ?? 'pengguna';
-    final isOwnProfile = sessionUser?.id == userId;
+        : (isOwnProfile ? sessionUser?.username : null) ?? 'pengguna';
     final initial = displayName.trim().isEmpty
         ? 'P'
         : displayName.trim().characters.first.toUpperCase();
     final bio = profile['bio'] as String?;
+    final neighborhood = (profile['neighborhood'] as String?)?.trim();
     final profilePictureUrl = profile['profile_picture_url'] as String?;
+    final bannerUrl = profile['banner_url'] as String?;
     final followers = profile['follower_count'] as int?;
     final activities = _activities ?? const <ActivityItem>[];
     final totalWaste = activities.fold<double>(
@@ -465,226 +750,382 @@ class _ProfilePageState extends State<ProfilePage> {
       (total, activity) => total + activity.wasteCollected,
     );
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        SizedBox(
-          height: 218,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              SizedBox(
-                height: 164,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _bannerBytes == null
-                        ? Image.asset(
-                            'assets/images/Background.png',
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  color: PungutColors.deepGreen,
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.eco_outlined,
-                                    color: Colors.white70,
-                                    size: 48,
-                                  ),
-                                ),
-                          )
-                        : Image.memory(_bannerBytes!, fit: BoxFit.cover),
-                    if (isOwnProfile)
-                      Positioned(
-                        right: 16,
-                        bottom: 10,
-                        child: FilledButton.tonalIcon(
-                          onPressed: _showBannerEditor,
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('Ubah banner'),
-                        ),
+    return RefreshIndicator(
+      color: PungutColors.green,
+      backgroundColor: Colors.white,
+      onRefresh: () => _refreshProfile(userId),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: [
+          SizedBox(
+            height: 218,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                SizedBox(
+                  height: 164,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _buildBannerImage(
+                        bannerUrl: bannerUrl,
+                        localBytes: _bannerBytes,
                       ),
-                  ],
-                ),
-              ),
-              if (isOwnProfile)
-                Positioned(
-                  right: 18,
-                  top: 16,
-                  child: Material(
-                    color: Colors.white,
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: 'Pengaturan',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              SettingsPage(onNavigate: widget.onNavigate),
+                      if (isOwnProfile)
+                        Positioned(
+                          right: 12,
+                          bottom: 10,
+                          child: FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: const Color(0x9E19391F),
+                              foregroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: Color(0x80FFFFFF),
+                                width: 0.8,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: _showBannerEditor,
+                            icon: const Icon(
+                              Icons.photo_camera_outlined,
+                              size: 15,
+                            ),
+                            label: const Text(
+                              'Ubah banner',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      icon: const Icon(Icons.settings_outlined),
-                    ),
+                    ],
                   ),
                 ),
-              Positioned(
-                left: 18,
-                top: 130,
-                child: _ProfileAvatar(
-                  initial: initial,
-                  imageUrl: profilePictureUrl,
-                  radius: 42,
-                ),
-              ),
-              if (isOwnProfile)
-                Positioned(
-                  right: 18,
-                  top: 171,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: PungutColors.deepGreen,
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: PungutColors.line),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                if (isOwnProfile)
+                  Positioned(
+                    right: 12,
+                    top: 12,
+                    child: Material(
+                      color: const Color(0xEBFFFFFF),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: 'Pengaturan',
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(36, 36),
+                          fixedSize: const Size(36, 36),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        iconSize: 20,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                SettingsPage(onNavigate: widget.onNavigate),
+                          ),
+                        ),
+                        icon: const Icon(Icons.settings_outlined),
                       ),
                     ),
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => EditProfilePage(
-                            user: sessionUser!,
-                            onNavigate: widget.onNavigate,
+                  ),
+                Positioned(
+                  left: 18,
+                  top: 130,
+                  child: _ProfileAvatar(
+                    initial: initial,
+                    imageUrl: profilePictureUrl,
+                    radius: 42,
+                  ),
+                ),
+                if (isOwnProfile)
+                  Positioned(
+                    right: 18,
+                    top: 171,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: PungutColors.deepGreen,
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: PungutColors.line),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => EditProfilePage(
+                              user: sessionUser!,
+                              onNavigate: widget.onNavigate,
+                            ),
+                          ),
+                        );
+                        if (mounted) _loadProfile(userId);
+                      },
+                      child: const Text('Edit profil'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayName.isEmpty ? username : displayName,
+                  style: const TextStyle(
+                    color: PungutColors.ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '@$username · ${neighborhood != null && neighborhood.isNotEmpty ? neighborhood : 'Komunitas PUNGUT'}',
+                style: const TextStyle(color: PungutColors.muted, fontSize: 13),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  bio == null || bio.trim().isEmpty
+                      ? 'Tambahkan bio melalui halaman edit profil.'
+                      : bio,
+                  style: TextStyle(
+                    color: bio == null || bio.trim().isEmpty
+                        ? PungutColors.muted
+                        : PungutColors.ink,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFE9E9E6)),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _ProfileStat(
+                          value: _activities == null
+                              ? '—'
+                              : activities.length.toString(),
+                          label: 'Aksi',
+                        ),
+                      ),
+                      Container(width: 1, height: 30, color: PungutColors.line),
+                      Expanded(
+                        child: _ProfileStat(
+                          value: _activities == null
+                              ? '— kg'
+                              : '${totalWaste.toStringAsFixed(1)} kg',
+                          label: 'Terkumpul',
+                        ),
+                      ),
+                      Container(width: 1, height: 30, color: PungutColors.line),
+                      Expanded(
+                        child: InkWell(
+                          onTap: _showFollowerDetails,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: _ProfileStat(
+                              value: followers?.toString() ?? '—',
+                              label: 'Pengikut',
+                              showChevron: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!isOwnProfile) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: (profile['is_following'] as bool? ?? false)
+                        ? OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: PungutColors.ink,
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(color: PungutColors.line),
+                              minimumSize: const Size(0, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: _followActionLoading
+                                ? null
+                                : () => _followPrivateProfile(userId),
+                            child: _followActionLoading
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Batal Ikuti'),
+                          )
+                        : FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: PungutColors.green,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: _followActionLoading
+                                ? null
+                                : () => _followPrivateProfile(userId),
+                            child: _followActionLoading
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text('Ikuti'),
+                          ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: List.generate(_sections.length, (index) {
+                      final selected = index == _selectedSection;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 20),
+                        child: InkWell(
+                          onTap: () => _selectSection(index, userId),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Column(
+                              children: [
+                                Text(
+                                  _sections[index],
+                                  style: TextStyle(
+                                    color: selected
+                                        ? PungutColors.ink
+                                        : PungutColors.muted,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  height: 2,
+                                  width: selected ? 48 : 0,
+                                  color: PungutColors.deepGreen,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       );
-                      if (mounted) _loadProfile(userId);
-                    },
-                    child: const Text('Edit profil'),
+                    }),
                   ),
                 ),
-            ],
+                const Divider(height: 1, color: PungutColors.line),
+                const SizedBox(height: 14),
+                _buildSelectedSection(profile),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                displayName.isEmpty ? username : displayName,
-                style: const TextStyle(
-                  color: PungutColors.ink,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '@$username · Komunitas PUNGUT',
-                style: const TextStyle(color: PungutColors.muted, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                bio == null || bio.trim().isEmpty
-                    ? 'Tambahkan bio melalui halaman edit profil.'
-                    : bio,
-                style: TextStyle(
-                  color: bio == null || bio.trim().isEmpty
-                      ? PungutColors.muted
-                      : PungutColors.ink,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFE9E9E6)),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _ProfileStat(
-                        value: _activities == null
-                            ? '—'
-                            : activities.length.toString(),
-                        label: 'Aksi',
-                      ),
-                    ),
-                    Expanded(
-                      child: _ProfileStat(
-                        value: _activities == null
-                            ? '— kg'
-                            : '${totalWaste.toStringAsFixed(1)} kg',
-                        label: 'Terkumpul',
-                      ),
-                    ),
-                    Expanded(
-                      child: InkWell(
-                        onTap: _showFollowerDetails,
-                        borderRadius: BorderRadius.circular(10),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: _ProfileStat(
-                            value: followers?.toString() ?? '—',
-                            label: 'Pengikut',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: List.generate(_sections.length, (index) {
-                    final selected = index == _selectedSection;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 20),
-                      child: InkWell(
-                        onTap: () => _selectSection(index, userId),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Column(
-                            children: [
-                              Text(
-                                _sections[index],
-                                style: TextStyle(
-                                  color: selected
-                                      ? PungutColors.ink
-                                      : PungutColors.muted,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                height: 2,
-                                width: selected ? 48 : 0,
-                                color: PungutColors.deepGreen,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-              const Divider(height: 1, color: PungutColors.line),
-              const SizedBox(height: 14),
-              _buildSelectedSection(profile),
-            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrivateProfile(
+    int userId,
+    Map<String, dynamic> preview, {
+    required bool isSignedIn,
+  }) {
+    final username = (preview['username'] as String?)?.trim() ?? 'pengguna';
+    final displayName = (preview['display_name'] as String?)?.trim() ?? '';
+    final requestPending =
+        preview['is_follow_request_pending'] as bool? ?? false;
+
+    return RefreshIndicator(
+      color: PungutColors.green,
+      backgroundColor: Colors.white,
+      onRefresh: () => _refreshProfile(userId),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          const SizedBox(height: 100),
+          Text(
+            displayName.isEmpty ? username : displayName,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: PungutColors.ink,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            '@$username',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: PungutColors.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 20),
+          Center(
+            child: FilledButton.icon(
+              onPressed: requestPending || _followActionLoading
+                  ? null
+                  : () => _followPrivateProfile(userId),
+              icon: _followActionLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(
+                      requestPending
+                          ? Icons.hourglass_top
+                          : Icons.person_add_alt_1_outlined,
+                    ),
+              label: Text(
+                requestPending
+                    ? 'Permintaan terkirim'
+                    : isSignedIn
+                    ? 'Ikuti'
+                    : 'Masuk untuk mengikuti',
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Profil bersifat privat sehingga hanya follower yang bisa lihat.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: PungutColors.muted, fontSize: 13),
+          ),
+        ],
+      ),
     );
   }
 
@@ -948,14 +1389,17 @@ class _EventProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _ProfileCard(
     icon: Icons.event_outlined,
-    title: event.title ?? 'Event clean-up',
-    subtitle:
-        event.locationName ?? event.description ?? 'Lokasi belum tersedia',
+    title: event.title.isNotEmpty ? event.title : 'Event clean-up',
+    subtitle: event.locationName.isNotEmpty
+        ? event.locationName
+        : event.description.isNotEmpty
+        ? event.description
+        : 'Lokasi belum tersedia',
     detail: [
       if (event.eventDate != null)
         event.eventDate!.toLocal().toString().split(' ').first,
-      if (event.lifecycleStatusLabel != null) event.lifecycleStatusLabel!,
-      if (event.organizer != null) 'Oleh ${event.organizer}',
+      if (event.lifecycleStatusLabel.isNotEmpty) event.lifecycleStatusLabel,
+      if (event.organizer.isNotEmpty) 'Oleh ${event.organizer}',
     ].join(' · '),
   );
 }
@@ -1116,23 +1560,52 @@ class _ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = imageUrl;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: Colors.white,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
       child: CircleAvatar(
-        radius: radius - 4,
-        backgroundColor: const Color(0xFF91CEBB),
-        child: image == null || image.isEmpty
-            ? _initial()
-            : ClipOval(
-                child: Image.network(
-                  image,
-                  width: (radius - 4) * 2,
-                  height: (radius - 4) * 2,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => _initial(),
+        radius: radius,
+        backgroundColor: Colors.white,
+        child: CircleAvatar(
+          radius: radius - 4,
+          backgroundColor: const Color(0xFF91CEBB),
+          child: image == null || image.isEmpty
+              ? _initial()
+              : ClipOval(
+                  child: Image.network(
+                    image,
+                    width: (radius - 4) * 2,
+                    height: (radius - 4) * 2,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return Container(
+                        width: (radius - 4) * 2,
+                        height: (radius - 4) * 2,
+                        color: PungutColors.softGreen,
+                        alignment: Alignment.center,
+                        child: const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: PungutColors.green,
+                          ),
+                        ),
+                      );
+                    },
+                    errorBuilder: (_, _, _) => _initial(),
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -1170,10 +1643,15 @@ class _FollowerCountRow extends StatelessWidget {
 }
 
 class _ProfileStat extends StatelessWidget {
-  const _ProfileStat({required this.value, required this.label});
+  const _ProfileStat({
+    required this.value,
+    required this.label,
+    this.showChevron = false,
+  });
 
   final String value;
   final String label;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -1187,9 +1665,22 @@ class _ProfileStat extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 2),
-      Text(
-        label,
-        style: const TextStyle(color: PungutColors.muted, fontSize: 11),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: PungutColors.muted, fontSize: 11),
+          ),
+          if (showChevron) ...[
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.chevron_right,
+              size: 13,
+              color: PungutColors.muted,
+            ),
+          ],
+        ],
       ),
     ],
   );
