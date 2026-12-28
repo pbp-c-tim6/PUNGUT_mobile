@@ -155,156 +155,323 @@ class _EventsPageState extends State<EventsPage> {
     );
   }
 
+  int get _activeFilterCount =>
+      (_category.isNotEmpty ? 1 : 0) + (_filter.isNotEmpty ? 1 : 0);
+
+  bool get _isFilterModified => _activeFilterCount > 0 || _sort != 'date';
+
   Widget _explore() {
+    final activeCount = _activeFilterCount;
+    final sortLabel = _sort == 'newest' ? 'Terbaru' : 'Terdekat';
+    final filterLabel = activeCount > 0
+        ? 'Filter ($activeCount) · $sortLabel'
+        : 'Filter · $sortLabel';
+
     return RefreshIndicator(
       onRefresh: _loadEvents,
       child: ListView(
-        padding: EdgeInsets.zero,
+        padding: const EdgeInsets.only(bottom: 88),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Column(
               children: [
-                  TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _loadEvents(),
-                    decoration: InputDecoration(
-                      hintText: 'Cari kegiatan atau lokasi',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      suffixIcon: _searchController.text.isEmpty
-                          ? IconButton(
-                              tooltip: 'Cari',
-                              onPressed: _loadEvents,
-                              icon: const Icon(Icons.arrow_forward_rounded),
-                            )
-                          : IconButton(
-                              tooltip: 'Hapus pencarian',
-                              onPressed: () {
-                                _searchController.clear();
-                                _loadEvents();
-                                setState(() {});
-                              },
-                              icon: const Icon(Icons.close_rounded),
-                            ),
+                TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _loadEvents(),
+                  decoration: InputDecoration(
+                    hintText: 'Cari kegiatan atau lokasi',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _searchController.text.isEmpty
+                        ? IconButton(
+                            tooltip: 'Cari',
+                            onPressed: _loadEvents,
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                          )
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            onPressed: () {
+                              _searchController.clear();
+                              _loadEvents();
+                              setState(() {});
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        activeCount > 0
+                            ? '${_events.length} hasil ditemukan'
+                            : '${_events.length} event',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: PungutColors.ink,
+                        ),
+                      ),
                     ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 44,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        _FilterChip(
-                          label: 'Semua',
-                          selected: _category.isEmpty,
-                          onTap: () => _setCategory(''),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: _openFilterSheet,
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
                         ),
-                        const SizedBox(width: 7),
-                        _FilterChip(
-                          label: 'Pantai',
-                          selected: _category == 'beach',
-                          onTap: () => _setCategory('beach'),
-                        ),
-                        const SizedBox(width: 7),
-                        _FilterChip(
-                          label: 'Sungai',
-                          selected: _category == 'river',
-                          onTap: () => _setCategory('river'),
-                        ),
-                        const SizedBox(width: 7),
-                        _FilterChip(
-                          label: 'Taman',
-                          selected: _category == 'park',
-                          onTap: () => _setCategory('park'),
-                        ),
-                        const SizedBox(width: 7),
-                        _FilterChip(
-                          label: 'Hutan',
-                          selected: _category == 'forest',
-                          onTap: () => _setCategory('forest'),
-                        ),
-                        const SizedBox(width: 7),
-                        _FilterChip(
-                          label: 'Lainnya',
-                          selected: _category == 'other',
-                          onTap: () => _setCategory('other'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _FilterChip(
-                        label: 'Semua waktu',
-                        selected: _filter.isEmpty,
-                        onTap: () => _setFilter(''),
-                      ),
-                      _FilterChip(
-                        label: 'Minggu ini',
-                        selected: _filter == 'week',
-                        onTap: () => _setFilter('week'),
-                      ),
-                      PopupMenuButton<String>(
-                        tooltip: 'Urutkan event',
-                        onSelected: (value) {
-                          setState(() => _sort = value);
-                          _loadEvents();
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'date', child: Text('Terdekat')),
-                          PopupMenuItem(
-                            value: 'newest',
-                            child: Text('Terbaru'),
+                        decoration: BoxDecoration(
+                          color: _isFilterModified
+                              ? PungutColors.softGreen
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _isFilterModified
+                                ? PungutColors.green
+                                : PungutColors.line,
                           ),
-                        ],
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: PungutColors.line),
-                          ),
-                          child: SizedBox(
-                            width: 38,
-                            height: 34,
-                            child: Icon(
-                              _sort == 'date'
-                                  ? Icons.swap_vert_rounded
-                                  : Icons.schedule_rounded,
-                              size: 19,
-                              color: PungutColors.deepGreen,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.tune,
+                              size: 14,
+                              color: _isFilterModified
+                                  ? PungutColors.green
+                                  : PungutColors.muted,
                             ),
-                          ),
+                            const SizedBox(width: 6),
+                            Text(
+                              filterLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _isFilterModified
+                                    ? PungutColors.green
+                                    : PungutColors.ink,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ],
             ),
+          ),
           _eventList(),
         ],
       ),
     );
   }
 
-  void _setFilter(String value) {
-    setState(() => _filter = value);
-    _loadEvents();
-  }
+  Future<void> _openFilterSheet() async {
+    var tempCategory = _category;
+    var tempFilter = _filter;
+    var tempSort = _sort;
 
-  void _setCategory(String value) {
-    setState(() => _category = value);
+    const categories = [
+      ('', 'Semua'),
+      ('beach', 'Pantai'),
+      ('river', 'Sungai'),
+      ('park', 'Taman'),
+      ('forest', 'Hutan'),
+      ('other', 'Lainnya'),
+    ];
+    const periods = [
+      ('', 'Semua waktu'),
+      ('week', 'Minggu ini'),
+    ];
+    const sorts = [
+      ('date', 'Terdekat'),
+      ('newest', 'Terbaru'),
+    ];
+
+    final applied = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final isModified =
+              tempCategory.isNotEmpty ||
+              tempFilter.isNotEmpty ||
+              tempSort != 'date';
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: PungutColors.line,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Filter Event',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: PungutColors.ink,
+                        ),
+                      ),
+                      if (isModified)
+                        TextButton(
+                          onPressed: () {
+                            setSheetState(() {
+                              tempCategory = '';
+                              tempFilter = '';
+                              tempSort = 'date';
+                            });
+                          },
+                          child: const Text('Reset'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Kategori',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: PungutColors.deepGreen,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (value, label) in categories)
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: tempCategory == value,
+                          showCheckmark: false,
+                          selectedColor: PungutColors.deepGreen,
+                          backgroundColor: PungutColors.softGreen,
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: tempCategory == value
+                                ? Colors.white
+                                : PungutColors.ink,
+                          ),
+                          onSelected: (_) =>
+                              setSheetState(() => tempCategory = value),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Waktu',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: PungutColors.deepGreen,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (value, label) in periods)
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: tempFilter == value,
+                          showCheckmark: false,
+                          selectedColor: PungutColors.deepGreen,
+                          backgroundColor: PungutColors.softGreen,
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: tempFilter == value
+                                ? Colors.white
+                                : PungutColors.ink,
+                          ),
+                          onSelected: (_) =>
+                              setSheetState(() => tempFilter = value),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Urutkan',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: PungutColors.deepGreen,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (value, label) in sorts)
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: tempSort == value,
+                          showCheckmark: false,
+                          selectedColor: PungutColors.deepGreen,
+                          backgroundColor: PungutColors.softGreen,
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: tempSort == value
+                                ? Colors.white
+                                : PungutColors.ink,
+                          ),
+                          onSelected: (_) =>
+                              setSheetState(() => tempSort = value),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(true),
+                      child: const Text('Terapkan Filter'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (applied != true || !mounted) return;
+    setState(() {
+      _category = tempCategory;
+      _filter = tempFilter;
+      _sort = tempSort;
+    });
     _loadEvents();
   }
 
@@ -373,22 +540,6 @@ class _EventsPageState extends State<EventsPage> {
         ),
     );
   }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) =>
-      PungutChoiceChip(label: label, selected: selected, onTap: onTap);
 }
 
 class _EventCard extends StatelessWidget {
