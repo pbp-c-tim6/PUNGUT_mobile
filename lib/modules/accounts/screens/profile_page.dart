@@ -10,6 +10,8 @@ import '../../../core/session.dart';
 import '../../../core/theme.dart';
 import '../../activity/models.dart';
 import '../../events/models.dart';
+import '../../gamification/admin_dashboard_page.dart';
+import '../../gamification/dashboard_page.dart';
 import '../../gamification/models.dart';
 import '../services/accounts_service.dart';
 import 'edit_profile_page.dart';
@@ -1004,6 +1006,65 @@ class _ProfilePageState extends State<ProfilePage> {
                                 : const Text('Ikuti'),
                           ),
                   ),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: PungutColors.deepGreen,
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: PungutColors.line),
+                        minimumSize: const Size(0, 44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const DashboardPage(),
+                        ),
+                      ),
+                      icon: const _DashboardBentoIcon(
+                        size: 18,
+                        color: PungutColors.deepGreen,
+                      ),
+                      label: const Text(
+                        'Dashboard Saya',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                  if (context.select<Session, bool>((s) => s.isAdmin)) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: PungutColors.deepGreen,
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: PungutColors.line),
+                          minimumSize: const Size(0, 44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AdminDashboardPage(),
+                          ),
+                        ),
+                        icon: const _AdminSlidersIcon(
+                          size: 18,
+                          color: PungutColors.deepGreen,
+                        ),
+                        label: const Text(
+                          'Dashboard Admin',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 10),
                 SingleChildScrollView(
@@ -1640,6 +1701,146 @@ class _FollowerCountRow extends StatelessWidget {
       ),
     ],
   );
+}
+
+class _DashboardBentoIcon extends StatelessWidget {
+  const _DashboardBentoIcon({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(painter: _DashboardBentoPainter(color)),
+  );
+}
+
+class _DashboardBentoPainter extends CustomPainter {
+  const _DashboardBentoPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final stroke = s * 0.12;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeJoin = StrokeJoin.round;
+
+    final inset = stroke / 2;
+    final gap = s * 0.14;
+    final colW = (s - stroke - gap) / 2;
+    final tallH = (s - stroke - gap) * 0.58;
+    final shortH = (s - stroke - gap) - tallH;
+    final r = Radius.circular(s * 0.12);
+
+    // Kiri atas (tinggi)
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(inset, inset, colW, tallH), r),
+      paint,
+    );
+    // Kanan atas (pendek)
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(inset + colW + gap, inset, colW, shortH),
+        r,
+      ),
+      paint,
+    );
+    // Kiri bawah (pendek)
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(inset, inset + tallH + gap, colW, shortH),
+        r,
+      ),
+      paint,
+    );
+    // Kanan bawah (tinggi)
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(inset + colW + gap, inset + shortH + gap, colW, tallH),
+        r,
+      ),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DashboardBentoPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _AdminSlidersIcon extends StatelessWidget {
+  const _AdminSlidersIcon({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(painter: _AdminSlidersPainter(color)),
+  );
+}
+
+class _AdminSlidersPainter extends CustomPainter {
+  const _AdminSlidersPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final rect = Rect.fromLTWH(0, 0, s, s);
+    canvas.saveLayer(rect, Paint());
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(s * 0.16)),
+      Paint()..color = color,
+    );
+
+    final clearPaint = Paint()
+      ..blendMode = BlendMode.clear
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final trackStroke = s * 0.10;
+    final knobStroke = s * 0.14;
+    final leftX = s * 0.34;
+    final rightX = s * 0.66;
+    final topY = s * 0.24;
+    final bottomY = s * 0.76;
+
+    // Dua garis vertikal slider
+    clearPaint.strokeWidth = trackStroke;
+    canvas.drawLine(Offset(leftX, topY), Offset(leftX, bottomY), clearPaint);
+    canvas.drawLine(Offset(rightX, topY), Offset(rightX, bottomY), clearPaint);
+
+    // Knob horizontal (kiri di bawah, kanan di atas)
+    clearPaint.strokeWidth = knobStroke;
+    canvas.drawLine(
+      Offset(leftX - s * 0.11, s * 0.63),
+      Offset(leftX + s * 0.11, s * 0.63),
+      clearPaint,
+    );
+    canvas.drawLine(
+      Offset(rightX - s * 0.11, s * 0.37),
+      Offset(rightX + s * 0.11, s * 0.37),
+      clearPaint,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_AdminSlidersPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _ProfileStat extends StatelessWidget {

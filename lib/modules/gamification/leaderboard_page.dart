@@ -8,9 +8,7 @@ import '../../widgets/page_intro_header.dart';
 import '../accounts/screens/edit_profile_page.dart';
 import '../accounts/screens/profile_page.dart';
 import '../accounts/services/accounts_service.dart';
-import 'admin_dashboard_page.dart';
 import 'badges_page.dart';
-import 'dashboard_page.dart';
 import 'models.dart';
 
 /// Modul 5 - Gamifikasi, Analytics & System Administration (PIC: Muhammad Sabri).
@@ -107,26 +105,6 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-          if (loggedIn) ...[
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const DashboardPage())),
-              icon: const Icon(Icons.insights_outlined),
-              label: const Text('Dashboard Saya'),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (context.select<Session, bool>((s) => s.isAdmin)) ...[
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AdminDashboardPage()),
-              ),
-              icon: const Icon(Icons.admin_panel_settings_outlined),
-              label: const Text('Dashboard Admin'),
-            ),
-            const SizedBox(height: 12),
-          ],
           const _HeaderCard(),
           const SizedBox(height: 8),
           // Sama seperti tab di web; Lencana hanya untuk user yang login (API-nya butuh login).

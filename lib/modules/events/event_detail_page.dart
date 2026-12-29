@@ -919,7 +919,7 @@ class _CommentTile extends StatelessWidget {
           child: TextButton.icon(
             onPressed: onLike,
             icon: Icon(
-              comment.isLiked ? Icons.favorite : Icons.favorite_border,
+              comment.isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
               size: 18,
             ),
             label: Text(
@@ -930,9 +930,20 @@ class _CommentTile extends StatelessWidget {
       else if (comment.likeCount > 0)
         Padding(
           padding: const EdgeInsets.only(top: 5),
-          child: Text(
-            '♡ ${comment.likeCount} suka',
-            style: const TextStyle(fontSize: 12, color: PungutColors.muted),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.thumb_up_outlined,
+                size: 14,
+                color: PungutColors.muted,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '${comment.likeCount} suka',
+                style: const TextStyle(fontSize: 12, color: PungutColors.muted),
+              ),
+            ],
           ),
         ),
     ],
