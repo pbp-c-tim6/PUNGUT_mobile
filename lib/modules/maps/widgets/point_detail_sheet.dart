@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -136,15 +138,23 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isEvent
-                ? '🏆 Estimasi Reward Gamifikasi'
-                : '🏆 Estimasi Reward Laporan',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: titleColor,
-            ),
+          Row(
+            children: [
+              _RewardMedalIcon(size: 17, color: titleColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isEvent
+                      ? 'Estimasi Reward Gamifikasi'
+                      : 'Estimasi Reward Laporan',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: titleColor,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Row(
@@ -198,13 +208,25 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 14),
-        Text(
-          '📋 Aktivitas Relawan Terkini (${_activities.length})',
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: PungutColors.ink,
-          ),
+        Row(
+          children: [
+            const Icon(
+              Icons.assignment_outlined,
+              size: 17,
+              color: PungutColors.deepGreen,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Aktivitas Relawan Terkini (${_activities.length})',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: PungutColors.ink,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         if (_loadingActivities)
@@ -611,4 +633,90 @@ class _PointDetailSheetState extends State<PointDetailSheet> {
       ),
     );
   }
+}
+
+class _RewardMedalIcon extends StatelessWidget {
+  const _RewardMedalIcon({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(painter: _RewardMedalPainter(color)),
+  );
+}
+
+class _RewardMedalPainter extends CustomPainter {
+  const _RewardMedalPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final rect = Rect.fromLTWH(0, 0, s, s);
+    canvas.saveLayer(rect, Paint());
+
+    final fillPaint = Paint()..color = color;
+    final cx = s / 2;
+    final cy = s * 0.38;
+    final radius = s * 0.36;
+
+    // Pita kiri dan kanan di bagian bawah
+    final leftRibbon = Path()
+      ..moveTo(cx - radius * 0.68, cy + radius * 0.55)
+      ..lineTo(s * 0.12, s * 0.84)
+      ..lineTo(s * 0.25, s * 0.84)
+      ..lineTo(s * 0.34, s * 0.96)
+      ..lineTo(cx - s * 0.04, cy + radius * 0.85)
+      ..close();
+    canvas.drawPath(leftRibbon, fillPaint);
+
+    final rightRibbon = Path()
+      ..moveTo(cx + radius * 0.68, cy + radius * 0.55)
+      ..lineTo(s * 0.88, s * 0.84)
+      ..lineTo(s * 0.75, s * 0.84)
+      ..lineTo(s * 0.66, s * 0.96)
+      ..lineTo(cx + s * 0.04, cy + radius * 0.85)
+      ..close();
+    canvas.drawPath(rightRibbon, fillPaint);
+
+    // Lingkaran medali
+    canvas.drawCircle(Offset(cx, cy), radius, fillPaint);
+
+    // Garis bintang berlubang di tengah medali
+    final starPath = Path();
+    final outerR = radius * 0.58;
+    final innerR = radius * 0.26;
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? outerR : innerR;
+      final angle = -math.pi / 2 + i * math.pi / 5;
+      final px = cx + r * math.cos(angle);
+      final py = cy + r * math.sin(angle);
+      if (i == 0) {
+        starPath.moveTo(px, py);
+      } else {
+        starPath.lineTo(px, py);
+      }
+    }
+    starPath.close();
+
+    canvas.drawPath(
+      starPath,
+      Paint()
+        ..blendMode = BlendMode.clear
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.075
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RewardMedalPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

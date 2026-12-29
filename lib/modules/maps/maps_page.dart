@@ -329,6 +329,165 @@ class _MapsPageState extends State<MapsPage> {
     }
   }
 
+  List<MapPoint> get _matchingPoints {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.length < 2) return const [];
+    return _allPoints
+        .where((p) {
+          final title = p.title.toLowerCase();
+          final loc = (p.locationName ?? '').toLowerCase();
+          return title.contains(q) || loc.contains(q);
+        })
+        .take(5)
+        .toList();
+  }
+
+  void _selectSearchPoint(MapPoint point) {
+    _searchDebounce?.cancel();
+    _searchSeq++;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _areaSuggestions = const [];
+      _isGeocodingSearch = false;
+      _searchQuery = '';
+    });
+    _searchController.clear();
+    _onMarkerTapped(point);
+  }
+
+  void _openPointsListSheet() {
+    final points = _filteredPoints;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: PungutColors.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Daftar Titik (${points.length})',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: PungutColors.ink,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const Icon(Icons.close, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: PungutColors.line),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: points.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, color: PungutColors.line),
+                  itemBuilder: (_, index) {
+                    final point = points[index];
+                    final (typeLabel, typeColor, typeIcon) =
+                        switch (point.type) {
+                          MapPointType.event => (
+                            'Event',
+                            PungutColors.green,
+                            Icons.eco,
+                          ),
+                          MapPointType.report => (
+                            point.isCleaned ? 'Bersih' : 'Laporan',
+                            point.isCleaned ? Colors.blue : PungutColors.orange,
+                            Icons.delete_outline,
+                          ),
+                          MapPointType.location => (
+                            'Tersimpan',
+                            const Color(0xFF7C3AED),
+                            Icons.location_on,
+                          ),
+                        };
+                    return ListTile(
+                      leading: CircleAvatar(
+                        radius: 18,
+                        backgroundColor: typeColor.withValues(alpha: 0.14),
+                        child: Icon(typeIcon, size: 18, color: typeColor),
+                      ),
+                      title: Text(
+                        point.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: PungutColors.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        point.locationName?.isNotEmpty == true
+                            ? point.locationName!
+                            : typeLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: PungutColors.muted,
+                        ),
+                      ),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: typeColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          typeLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: typeColor,
+                          ),
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _onMarkerTapped(point);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _selectAreaSuggestion(PlaceSuggestion place) {
     _searchDebounce?.cancel();
     _searchSeq++;
@@ -347,7 +506,13 @@ class _MapsPageState extends State<MapsPage> {
     _mapController.move(target, 14);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('📍 Berfokus ke daerah: ${place.title}'),
+        content: Row(
+          children: [
+            const Icon(Icons.place_outlined, color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Berfokus ke daerah: ${place.title}')),
+          ],
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -398,7 +563,17 @@ class _MapsPageState extends State<MapsPage> {
             final shortName = displayName.split(',').take(2).join(', ').trim();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('📍 Berfokus ke daerah: $shortName'),
+                content: Row(
+                  children: [
+                    const Icon(
+                      Icons.place_outlined,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Berfokus ke daerah: $shortName')),
+                  ],
+                ),
                 duration: const Duration(seconds: 2),
               ),
             );
@@ -892,7 +1067,7 @@ class _MapsPageState extends State<MapsPage> {
                       ),
                     ),
                   ),
-                  if (_areaSuggestions.isNotEmpty)
+                  if (_matchingPoints.isNotEmpty || _areaSuggestions.isNotEmpty)
                     Container(
                       margin: const EdgeInsets.only(top: 4),
                       decoration: BoxDecoration(
@@ -908,70 +1083,149 @@ class _MapsPageState extends State<MapsPage> {
                         ],
                       ),
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 200),
-                        child: ListView.separated(
+                        constraints: const BoxConstraints(maxHeight: 220),
+                        child: ListView(
                           shrinkWrap: true,
                           padding: const EdgeInsets.symmetric(vertical: 4),
-                        itemCount: _areaSuggestions.length,
-                        separatorBuilder: (_, _) =>
-                            const Divider(height: 1, color: PungutColors.line),
-                        itemBuilder: (context, index) {
-                          final item = _areaSuggestions[index];
-                          return InkWell(
-                            onTap: () => _selectAreaSuggestion(item),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 9,
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Padding(
-                                    padding: EdgeInsets.only(top: 2),
-                                    child: Icon(
-                                      Icons.place_outlined,
-                                      size: 18,
-                                      color: PungutColors.green,
-                                    ),
+                          children: [
+                            for (final point in _matchingPoints) ...[
+                              InkWell(
+                                onTap: () => _selectSearchPoint(point),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 9,
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          item.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 13,
-                                            color: PungutColors.ink,
-                                          ),
-                                        ),
-                                        if (item.subtitle.isNotEmpty) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            item.subtitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              color: PungutColors.muted,
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        point.type == MapPointType.event
+                                            ? Icons.eco
+                                            : point.type == MapPointType.report
+                                            ? Icons.delete_outline
+                                            : Icons.location_on,
+                                        size: 18,
+                                        color: point.type == MapPointType.event
+                                            ? PungutColors.green
+                                            : point.type == MapPointType.report
+                                            ? PungutColors.orange
+                                            : const Color(0xFF7C3AED),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              point.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                                color: PungutColors.ink,
+                                              ),
                                             ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
+                                            if (point.locationName?.isNotEmpty ==
+                                                true)
+                                              Text(
+                                                point.locationName!,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: PungutColors.muted,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        point.type == MapPointType.event
+                                            ? 'Event'
+                                            : point.type == MapPointType.report
+                                            ? 'Laporan'
+                                            : 'Tersimpan',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: PungutColors.deepGreen,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                              const Divider(height: 1, color: PungutColors.line),
+                            ],
+                            for (var i = 0; i < _areaSuggestions.length; i++) ...[
+                              InkWell(
+                                onTap: () =>
+                                    _selectAreaSuggestion(_areaSuggestions[i]),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 9,
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(top: 2),
+                                        child: Icon(
+                                          Icons.place_outlined,
+                                          size: 18,
+                                          color: PungutColors.green,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _areaSuggestions[i].title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                                color: PungutColors.ink,
+                                              ),
+                                            ),
+                                            if (_areaSuggestions[i]
+                                                .subtitle
+                                                .isNotEmpty) ...[
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                _areaSuggestions[i].subtitle,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: PungutColors.muted,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (i < _areaSuggestions.length - 1)
+                                const Divider(
+                                  height: 1,
+                                  color: PungutColors.line,
+                                ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   const SizedBox(height: 6),
@@ -1012,6 +1266,7 @@ class _MapsPageState extends State<MapsPage> {
                               _selectedType = sel ? MapPointType.event : null;
                               _selectedCleanupStatus = null;
                             });
+                            _fitAllMarkers();
                           },
                           backgroundColor: Colors.white,
                           selectedColor: PungutColors.softGreen,
@@ -1030,6 +1285,7 @@ class _MapsPageState extends State<MapsPage> {
                             setState(() {
                               _selectedType = sel ? MapPointType.report : null;
                             });
+                            _fitAllMarkers();
                           },
                           backgroundColor: Colors.white,
                           selectedColor: PungutColors.softGreen,
@@ -1051,6 +1307,7 @@ class _MapsPageState extends State<MapsPage> {
                                   : null;
                               _selectedCleanupStatus = null;
                             });
+                            _fitAllMarkers();
                           },
                           backgroundColor: Colors.white,
                           selectedColor: PungutColors.softGreen,
@@ -1065,6 +1322,7 @@ class _MapsPageState extends State<MapsPage> {
                               _selectedCleanupStatus = sel ? 'uncleaned' : null;
                               if (sel) _selectedType = MapPointType.report;
                             });
+                            _fitAllMarkers();
                           },
                           backgroundColor: Colors.white,
                           selectedColor: Colors.red.shade100,
@@ -1079,6 +1337,7 @@ class _MapsPageState extends State<MapsPage> {
                               _selectedCleanupStatus = sel ? 'cleaned' : null;
                               if (sel) _selectedType = MapPointType.report;
                             });
+                            _fitAllMarkers();
                           },
                           backgroundColor: Colors.white,
                           selectedColor: Colors.blue.shade100,
@@ -1093,6 +1352,7 @@ class _MapsPageState extends State<MapsPage> {
                               setState(() {
                                 _selectedCategory = sel ? cat.key : null;
                               });
+                              _fitAllMarkers();
                             },
                             backgroundColor: Colors.white,
                             selectedColor: PungutColors.softGreen,
@@ -1102,6 +1362,46 @@ class _MapsPageState extends State<MapsPage> {
                       ],
                     ),
                   ),
+                  if (!_isSelectionMode && _filteredPoints.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Material(
+                        color: Colors.white,
+                        elevation: 2,
+                        borderRadius: BorderRadius.circular(20),
+                        child: InkWell(
+                          onTap: _openPointsListSheet,
+                          borderRadius: BorderRadius.circular(20),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.format_list_bulleted_rounded,
+                                  size: 16,
+                                  color: PungutColors.deepGreen,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Daftar (${_filteredPoints.length} titik)',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: PungutColors.ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
