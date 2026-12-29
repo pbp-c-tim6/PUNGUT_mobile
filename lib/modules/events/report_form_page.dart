@@ -9,6 +9,7 @@ import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/location_autocomplete_field.dart';
 import '../maps/maps_page.dart';
 import 'event_ui.dart';
 import 'image_upload_service.dart';
@@ -129,8 +130,8 @@ class _ReportFormPageState extends State<ReportFormPage> {
       _location.text = name?.isNotEmpty == true
           ? name!
           : 'Titik lokasi terpilih';
-      _latitude.text = selection.latitude.toString();
-      _longitude.text = selection.longitude.toString();
+      _latitude.text = selection.latitude.toStringAsFixed(6);
+      _longitude.text = selection.longitude.toStringAsFixed(6);
     });
   }
 
@@ -308,13 +309,19 @@ class _ReportFormPageState extends State<ReportFormPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const PungutFieldLabel('Nama lokasi', required: true),
-                  TextFormField(
+                  LocationAutocompleteField(
                     controller: _location,
                     maxLength: 255,
                     decoration: const InputDecoration(
-                      hintText: 'Nama tempat atau alamat',
+                      hintText: 'Contoh: Pantai Ancol, Jakarta Utara',
                       prefixIcon: Icon(Icons.location_on_outlined),
                     ),
+                    onSelected: (place) {
+                      setState(() {
+                        _latitude.text = place.latitude.toStringAsFixed(6);
+                        _longitude.text = place.longitude.toStringAsFixed(6);
+                      });
+                    },
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Lokasi wajib diisi.'
                         : null,

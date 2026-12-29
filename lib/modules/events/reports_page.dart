@@ -118,8 +118,8 @@ class _ReportsPageState extends State<ReportsPage> {
                 : 300.0;
             return Column(
               children: [
-                SizedBox(
-                  height: headerHeight,
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: headerHeight),
                   child: SingleChildScrollView(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),

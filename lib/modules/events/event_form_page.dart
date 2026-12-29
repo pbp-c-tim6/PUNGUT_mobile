@@ -133,8 +133,8 @@ class _EventFormPageState extends State<EventFormPage> {
       _location.text = name?.isNotEmpty == true
           ? name!
           : 'Titik lokasi terpilih';
-      _latitude.text = selection.latitude.toString();
-      _longitude.text = selection.longitude.toString();
+      _latitude.text = selection.latitude.toStringAsFixed(6);
+      _longitude.text = selection.longitude.toStringAsFixed(6);
     });
   }
 
