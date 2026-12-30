@@ -138,6 +138,12 @@ class _EventFormPageState extends State<EventFormPage> {
   }
 
   Future<void> _pickDate({required bool end}) async {
+    if (end && _start == null) {
+      setState(
+        () => _scheduleError = 'Tentukan jadwal mulai sebelum jadwal selesai.',
+      );
+      return;
+    }
     final now = DateTime.now();
     final selected = end ? _end : _start;
     final today = DateTime(now.year, now.month, now.day);
@@ -172,6 +178,12 @@ class _EventFormPageState extends State<EventFormPage> {
   }
 
   Future<void> _pickTime({required bool end}) async {
+    if (end && _start == null) {
+      setState(
+        () => _scheduleError = 'Tentukan jadwal mulai sebelum jadwal selesai.',
+      );
+      return;
+    }
     final current = end ? _end : _start;
     final time = await showTimePicker(
       context: context,
@@ -312,10 +324,15 @@ class _EventFormPageState extends State<EventFormPage> {
           ? SafeArea(
               child: PungutSuccessPanel(
                 title: _draft
-                    ? 'Drafmu sudah tersimpan!'
-                    : 'Aksi siap dimulai!',
-                subtitle:
-                    '“${_title.text.trim()}” sudah tersimpan. Kamu bisa kembali ke daftar untuk melihat perubahan ini.',
+                    ? 'Draf event tersimpan'
+                    : _event?.status == 'draft'
+                    ? 'Event berhasil dipublikasikan'
+                    : 'Event berhasil disimpan',
+                subtitle: _draft
+                    ? '“${_title.text.trim()}” tersimpan sebagai draf dan hanya dapat dilihat oleh pemiliknya.'
+                    : _event?.status == 'draft'
+                    ? '“${_title.text.trim()}” sekarang dipublikasikan dan dapat ditemukan di daftar event.'
+                    : '“${_title.text.trim()}” sudah tersimpan. Kamu bisa kembali ke daftar untuk melihat perubahannya.',
                 buttonLabel: _event == null
                     ? 'Kembali ke daftar event'
                     : 'Kembali ke detail event',
@@ -372,7 +389,10 @@ class _EventFormPageState extends State<EventFormPage> {
                           ),
                           const SizedBox(height: 14),
                         ],
-                        const PungutFieldLabel('Deskripsi', required: true),
+                        PungutFieldLabel(
+                          'Deskripsi',
+                          required: !_restricted && !_draft,
+                        ),
                         TextFormField(
                           controller: _description,
                           minLines: 3,
@@ -433,9 +453,9 @@ class _EventFormPageState extends State<EventFormPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const PungutFieldLabel(
+                          PungutFieldLabel(
                             'Nama tempat atau alamat',
-                            required: true,
+                            required: !_draft,
                           ),
                           TextFormField(
                             controller: _location,
@@ -506,7 +526,9 @@ class _EventFormPageState extends State<EventFormPage> {
                     ),
                     PungutFormSection(
                       title: 'Jadwal kegiatan',
-                      subtitle: 'Pilih waktu yang nyaman bagi relawan.',
+                      subtitle: _draft
+                          ? 'Opsional untuk draf. Jadwal wajib dilengkapi sebelum dipublikasikan.'
+                          : 'Jadwal wajib diisi sebelum event dipublikasikan.',
                       icon: Icons.schedule_outlined,
                       child: Column(
                         children: [
@@ -617,6 +639,7 @@ class _EventFormPageState extends State<EventFormPage> {
                       (_event == null || _event!.status == 'draft')) ...[
                     Card(
                       child: SwitchListTile.adaptive(
+                        key: const ValueKey('event-draft-switch'),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 15,
                         ),
@@ -624,14 +647,17 @@ class _EventFormPageState extends State<EventFormPage> {
                         onChanged: (value) => setState(() => _draft = value),
                         secondary: const Icon(Icons.edit_document),
                         title: const Text('Simpan sebagai draf'),
-                        subtitle: const Text(
-                          'Draf hanya terlihat oleh penyelenggara.',
+                        subtitle: Text(
+                          _draft
+                              ? 'Hanya pemilik yang dapat melihat. Matikan pilihan ini untuk mempublikasikan setelah melengkapi jadwal, lokasi, dan deskripsi.'
+                              : 'Simpan privat tanpa melengkapi jadwal, lokasi, atau deskripsi sekarang.',
                         ),
                       ),
                     ),
                   ],
                   const SizedBox(height: 8),
                   FilledButton.icon(
+                    key: const ValueKey('event-save-button'),
                     onPressed: _saving || _preparingCover ? null : _submit,
                     icon: _saving
                         ? const SizedBox(

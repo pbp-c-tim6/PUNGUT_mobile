@@ -37,6 +37,21 @@ void main() {
       expect(event.canCancelJoin, isTrue);
     });
 
+    test('keeps publication, lifecycle, and archive states independent', () {
+      final event = CleanupEvent.fromJson({
+        'id': 19,
+        'title': 'Draf yang diarsipkan',
+        'status': 'draft',
+        'lifecycle_status': 'not_started',
+        'is_archived': true,
+      });
+
+      expect(event.status, 'draft');
+      expect(event.lifecycleStatus, 'not_started');
+      expect(event.isArchived, isTrue);
+      expect(event.eventDate, isNull);
+    });
+
     test('accepts paginated lists and optional fields', () {
       final events = CleanupEvent.listFromJson({
         'results': [

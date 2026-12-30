@@ -388,6 +388,11 @@ class _EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = event.eventDate?.toLocal();
+    final publicationLabel = event.isArchived
+        ? 'Diarsipkan'
+        : event.status == 'draft'
+        ? 'Draf'
+        : null;
     return Card(
       elevation: 5,
       shadowColor: PungutVisual.evergreen.withValues(alpha: .14),
@@ -425,11 +430,28 @@ class _EventCard extends StatelessWidget {
                   Positioned(
                     left: 12,
                     top: 12,
-                    child: PungutBadge(
-                      event.categoryLabel,
-                      icon: Icons.spa_outlined,
-                      color: PungutVisual.evergreen,
-                      background: PungutVisual.ivory.withValues(alpha: .97),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PungutBadge(
+                          event.categoryLabel,
+                          icon: Icons.spa_outlined,
+                          color: PungutVisual.evergreen,
+                          background: PungutVisual.ivory.withValues(alpha: .97),
+                        ),
+                        if (publicationLabel != null) ...[
+                          const SizedBox(height: 6),
+                          PungutBadge(
+                            publicationLabel,
+                            icon: event.isArchived
+                                ? Icons.archive_outlined
+                                : Icons.edit_note_outlined,
+                            color: PungutVisual.evergreen,
+                            background: PungutVisual.ivory.withValues(alpha: .97),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   if (date != null)
@@ -672,7 +694,19 @@ class _MyEventsPageState extends State<_MyEventsPage> {
   String? _error;
   bool _loading = true;
   String _scope = '';
+  int _statusFilter = 0;
   bool? _wasLoggedIn;
+
+  List<CleanupEvent> get _filteredEvents => switch (_statusFilter) {
+    1 => _events
+        .where((event) => event.status == 'draft' && !event.isArchived)
+        .toList(),
+    2 => _events
+        .where((event) => event.status == 'published' && !event.isArchived)
+        .toList(),
+    3 => _events.where((event) => event.isArchived).toList(),
+    _ => _events,
+  };
 
   @override
   void didChangeDependencies() {
@@ -754,6 +788,27 @@ class _MyEventsPageState extends State<_MyEventsPage> {
                       : '',
                 ),
               ),
+              const SizedBox(height: 8),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 6, left: 2),
+                  child: Text(
+                    'Status publikasi',
+                    style: TextStyle(
+                      color: PungutColors.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              PungutSegmentedTabs(
+                key: const ValueKey('my-event-publication-filter'),
+                labels: const ['Semua', 'Draf', 'Terbit', 'Arsip'],
+                selectedIndex: _statusFilter,
+                onSelected: (index) => setState(() => _statusFilter = index),
+              ),
             ],
           ),
         ),
@@ -782,7 +837,34 @@ class _MyEventsPageState extends State<_MyEventsPage> {
         ),
       );
     }
-    if (_events.isEmpty) {
+    final events = _filteredEvents;
+    if (events.isEmpty) {
+      final emptyState = switch (_statusFilter) {
+        1 => (
+          Icons.edit_note_outlined,
+          'Belum ada draf',
+          'Draf yang belum diarsipkan akan tampil di sini.',
+        ),
+        2 => (
+          Icons.event_available_outlined,
+          'Belum ada event terbit',
+          'Event yang sudah dipublikasikan akan tampil di sini.',
+        ),
+        3 => (
+          Icons.archive_outlined,
+          'Arsip masih kosong',
+          'Event yang dipindahkan ke Arsip tetap tersimpan di sini.',
+        ),
+        _ => (
+          Icons.event_note_outlined,
+          'Perjalanan aksimu dimulai di sini',
+          _scope == 'created'
+              ? 'Event yang kamu buat akan muncul di sini.'
+              : _scope == 'joined'
+              ? 'Event yang kamu ikuti akan muncul di sini.'
+              : 'Event yang kamu buat atau ikuti akan tampil di sini.',
+        ),
+      };
       return RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -790,13 +872,9 @@ class _MyEventsPageState extends State<_MyEventsPage> {
           children: [
             const SizedBox(height: 22),
             PungutEmptyState(
-              icon: Icons.event_note_outlined,
-              title: 'Perjalanan aksimu dimulai di sini',
-              message: _scope == 'created'
-                  ? 'Event yang kamu buat akan muncul di sini.'
-                  : _scope == 'joined'
-                  ? 'Event yang kamu ikuti akan muncul di sini.'
-                  : 'Event yang kamu buat atau ikuti akan tampil di sini.',
+              icon: emptyState.$1,
+              title: emptyState.$2,
+              message: emptyState.$3,
             ),
           ],
         ),
@@ -807,14 +885,14 @@ class _MyEventsPageState extends State<_MyEventsPage> {
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: _events.length,
+        itemCount: events.length,
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, index) => _EventCard(
-          event: _events[index],
+          event: events[index],
           onTap: () async {
             await Navigator.of(context).push<bool>(
               MaterialPageRoute(
-                builder: (_) => EventDetailPage(eventId: _events[index].id),
+                builder: (_) => EventDetailPage(eventId: events[index].id),
               ),
             );
             _load();

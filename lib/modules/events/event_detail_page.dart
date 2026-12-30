@@ -72,12 +72,15 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<void> _archive() async {
+    final isDraft = _event?.status == 'draft';
     final shouldArchive = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Arsipkan event?'),
-        content: const Text(
-          'Event akan disembunyikan dari daftar publik. Website hanya mengizinkan pengarsipan draf atau event yang jadwalnya masih lebih dari 24 jam.',
+        content: Text(
+          isDraft
+              ? 'Draf akan dipindahkan ke Arsip dan tetap tersimpan. Draf yang diarsipkan tidak lagi dapat diedit atau dipublikasikan.'
+              : 'Event akan dipindahkan ke Arsip tanpa menghapus datanya. Event terbit hanya dapat diarsipkan sebelum dimulai dan setidaknya 24 jam sebelum jadwal.',
         ),
         actions: [
           TextButton(
@@ -99,7 +102,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Event diarsipkan dari daftar publik.')),
+        SnackBar(
+          content: Text(
+            isDraft
+                ? 'Draf dipindahkan ke Arsip. Data tetap tersimpan.'
+                : 'Event dipindahkan ke Arsip. Data tetap tersimpan.',
+          ),
+        ),
       );
       Navigator.of(context).pop(true);
     } on ApiException catch (error) {
@@ -395,7 +404,7 @@ class _EventHero extends StatelessWidget {
                   color: PungutVisual.evergreen,
                   background: Colors.white.withValues(alpha: .9),
                 ),
-                if (event.status == 'draft')
+                if (event.status == 'draft' && !event.isArchived)
                   const PungutBadge('Draf', icon: Icons.edit_note_outlined),
                 if (event.isArchived)
                   const PungutBadge('Diarsipkan', icon: Icons.archive_outlined),
