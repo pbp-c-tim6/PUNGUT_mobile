@@ -358,15 +358,91 @@ class ModerationQueue {
 }
 
 class AdminCount {
-  const AdminCount({required this.label, required this.count});
+  const AdminCount({required this.label, required this.count, this.percent, this.isToday = false});
 
   final String label;
   final int count;
+  final int? percent; // hanya untuk status laporan
+  final bool isToday; // hanya untuk grafik 7 hari
 
   static List<AdminCount> listFromJson(Object? json) => [
         for (final row in (json as List).cast<Map<String, dynamic>>())
-          AdminCount(label: row['label'] as String, count: row['count'] as int),
+          AdminCount(
+            label: row['label'] as String,
+            count: row['count'] as int,
+            percent: row['percent'] as int?,
+            isToday: (row['is_today'] as bool?) ?? false,
+          ),
       ];
+}
+
+/// Satu baris di halaman Konten admin (aktivitas, komentar, atau komentar event).
+class AdminContent {
+  const AdminContent({
+    required this.id,
+    required this.text,
+    required this.detail,
+    required this.where,
+    required this.authorUsername,
+    required this.authorName,
+    required this.createdAt,
+    required this.canDelete,
+  });
+
+  final int id;
+  final String text;
+  final String detail;
+  final String where;
+  final String authorUsername;
+  final String authorName;
+  final DateTime createdAt;
+  final bool canDelete;
+
+  factory AdminContent.fromJson(Map<String, dynamic> json) => AdminContent(
+        id: json['id'] as int,
+        text: json['text'] as String,
+        detail: (json['detail'] as String?) ?? '',
+        where: json['where'] as String,
+        authorUsername: json['author_username'] as String,
+        authorName: json['author_name'] as String,
+        createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+        canDelete: json['can_delete'] as bool,
+      );
+}
+
+/// Data: GET /api/gamification/admin/content/?type=&q=&page=
+class AdminContentPage {
+  const AdminContentPage({
+    required this.type,
+    required this.kinds,
+    required this.reasons,
+    required this.page,
+    required this.numPages,
+    required this.items,
+  });
+
+  final String type;
+  final List<({String key, String label, int count})> kinds;
+  final Map<String, String> reasons; // kunci -> label alasan hapus
+  final int page;
+  final int numPages;
+  final List<AdminContent> items;
+
+  bool get hasMore => page < numPages;
+
+  factory AdminContentPage.fromJson(Map<String, dynamic> json) => AdminContentPage(
+        type: json['type'] as String,
+        kinds: [
+          for (final k in (json['kinds'] as List).cast<Map<String, dynamic>>())
+            (key: k['key'] as String, label: k['label'] as String, count: k['count'] as int),
+        ],
+        reasons: Map<String, String>.from(json['reasons'] as Map),
+        page: json['page'] as int,
+        numPages: json['num_pages'] as int,
+        items: [
+          for (final row in (json['results'] as List).cast<Map<String, dynamic>>()) AdminContent.fromJson(row),
+        ],
+      );
 }
 
 class AdminSummary {

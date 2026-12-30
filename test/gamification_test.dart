@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:pungut/core/api_client.dart';
 import 'package:pungut/core/session.dart';
 import 'package:pungut/core/theme.dart';
+import 'package:pungut/modules/gamification/admin_dashboard_page.dart';
 import 'package:pungut/modules/gamification/badges_page.dart';
 import 'package:pungut/modules/gamification/dashboard_page.dart';
 import 'package:pungut/modules/gamification/leaderboard_page.dart';
@@ -182,6 +183,94 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('dashboard admin sama dengan web: persen, berat, lalu hapus konten', (tester) async {
+    final posts = <http.Request>[];
+    var deleted = false;
+    final client = MockClient((req) async {
+      if (req.method == 'POST') {
+        posts.add(req);
+        deleted = true;
+        return jsonResponse({
+          'detail': 'Komentar "Iklan judi" dihapus.',
+          'counts': {'activity': 1, 'comment': 0, 'event_comment': 0},
+        });
+      }
+      return switch (req.url.path) {
+        '/api/gamification/admin/summary/' => jsonResponse({
+            'active_members': 12,
+            'new_members': 2,
+            'open_reports': 1,
+            'new_reports': 1,
+            'upcoming_events': 3,
+            'new_events': 0,
+            'resolution_rate': 50,
+            'total_reports': 2,
+            'week': [
+              {'label': 'Sen', 'count': 2, 'is_today': true},
+            ],
+            'report_status': [
+              {'label': 'Resolved', 'count': 1, 'percent': 50},
+            ],
+            'attention': [reportJson],
+          }),
+        '/api/gamification/admin/content/' => jsonResponse({
+            'type': req.url.queryParameters['type'],
+            'query': '',
+            'kinds': [
+              {'key': 'activity', 'label': 'Aktivitas', 'count': 1},
+              {'key': 'comment', 'label': 'Komentar', 'count': deleted ? 0 : 1},
+              {'key': 'event_comment', 'label': 'Komentar event', 'count': 0},
+            ],
+            'reasons': {'spam': 'spam', 'other': 'melanggar aturan komunitas'},
+            'page': 1,
+            'num_pages': 1,
+            'results': [
+              if (req.url.queryParameters['type'] == 'comment' && !deleted)
+                {
+                  'id': 5,
+                  'text': 'Iklan judi',
+                  'detail': '',
+                  'where': 'Sapu Kali',
+                  'author_username': 'ana',
+                  'author_name': 'Ana Putri',
+                  'created_at': '2026-12-01T08:00:00Z',
+                  'can_delete': true,
+                },
+            ],
+          }),
+        _ => jsonResponse({'detail': 'Not found.'}, 404),
+      };
+    });
+
+    await tester.pumpWidget(wrap(const AdminDashboardPage(), client));
+    await tester.pumpAndSettle();
+    expect(find.text('Export'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('1 · 50%'), 200);
+    await tester.scrollUntilVisible(find.textContaining('3.00 kg'), 200);
+
+    await tester.scrollUntilVisible(find.text('Konten'), -200);
+    await tester.tap(find.text('Konten'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada konten.'), findsOneWidget);
+    await tester.tap(find.text('Komentar (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Iklan judi'), findsOneWidget);
+
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spam').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Melanggar aturan komunitas').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(posts.single.url.path, '/api/gamification/admin/content/comment/5/delete/');
+    expect(jsonDecode(posts.single.body), {'reason': 'other'});
+    expect(find.text('Iklan judi'), findsNothing);
+    expect(find.text('Komentar (0)'), findsOneWidget);
+  });
 
   testWidgets('moderasi: koreksi berat lalu verifikasi', (tester) async {
     final posts = <http.Request>[];
